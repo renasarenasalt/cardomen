@@ -1,37 +1,87 @@
-# Cardomen
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
+  <img src="docs/images/banner-dark.png" alt="cardomen: a reference board for Windows" width="100%">
+</picture>
 
-Tu mesa de referencias: un canvas sin limites para juntar imagenes, dibujar encima y tener todo a mano. Sin nube: se guarda en tu PC o como enlaces.
+An open source reference board for artists, built with Tauri, TypeScript and Rust.
 
-![Pantalla de bienvenida de Cardomen](docs/bienvenida.png)
+Cardomen is a canvas with no edges where you drop images, videos and notes, draw over them and keep everything within reach, without opening a full drawing app. There is no cloud: your work stays on your PC, or as links.
 
-> En desarrollo. Descarga el instalador (`setup.exe`) de la ultima version en [Releases](../../releases/latest).
+Made by [renas](https://github.com/renasarenasalt).
 
-## Instalar (Windows)
-Descarga el `setup.exe` de la [ultima version](../../releases/latest) y abrelo. Se instala solo para tu usuario, sin permisos de administrador.
+![A canvas with references, sketches and extracted colors](docs/images/main.png)
 
-Windows puede avisar que el editor es desconocido, porque el instalador no tiene certificado de firma de codigo: "Mas informacion" y "Ejecutar de todas formas".
+## Features
 
-**Desinstalar:** Configuracion > Aplicaciones > Aplicaciones instaladas > Cardomen > Desinstalar. Tus canvas e imagenes se quedan en `Imagenes\Cardomen\`.
+- **Endless canvas** for images, GIFs, videos, notes and text. Drag and drop or paste anything onto it.
+- **Drawing on top:** vector pen, pixel pen, soft brush, a depth brush (one soft edge, one solid), eraser, paint bucket, shapes and arrows that snap. A zone selector keeps paint inside an area.
+- **Layers** with blend modes (multiply, screen, overlay and more), grouping, monochrome and flatten.
+- **Color:** wheel, hex and opacity, eyedropper, five-color extraction and named palettes.
+- **Background removal** that runs on your machine. The model (IS-Net, about 178 MB) is downloaded once and verified.
+- **Library** for images, GIFs, videos, audio, PDFs, notes and palettes, organised in your own folders. It can sit beside the canvas.
+- **Built-in browser** to search Google Images or Pinterest and capture what you find, as a file or as a link.
+- **Shared rooms:** a direct, encrypted peer-to-peer connection with an 8-digit code. The host decides who comes in.
+- **Export** to image or PDF.
+- **Themes**, custom accent colors and automatic, signed updates.
 
-## Actualizaciones
-La app busca versiones nuevas al abrirse. En **Ajustes** puedes elegir que se descarguen solas, o buscarlas a mano. Cada actualizacion va firmada y se instala cuando pulsas "Reiniciar".
+The artwork and photos in these screenshots belong to their authors.
 
-## Publicar una version nueva
-Cada subida a `main` compila el instalador y publica la version `0.1.N`.
+## Status
 
-La llave que firma las actualizaciones se crea una sola vez con `LLAVE.bat`. Guarda una copia de `%USERPROFILE%\.tauri\cardomen.key`: sin ella las apps ya instaladas no aceptan mas actualizaciones.
+Early work. Windows only for now, and the interface is in Spanish.
 
-## Que hace
-- **Inicio:** canvas, notas, paletas, imagenes, videos y audio. Todo se puede arrastrar sobre otra cosa: a carpetas, a un canvas o a la biblioteca.
-- **Canvas:** lapiz vectorial y de pixeles, formas y flechas que se pegan, texto, capas, selector de color, quitar fondo.
-- **Buscar:** navegador integrado con captura de imagenes y tableros.
-- **Sala compartida:** conexion directa y cifrada con un codigo de 8 numeros.
-- **Temas:** en Ajustes.
+![Home screen with canvases, notes and media](docs/images/home.png)
 
-## Desarrollo
-Requisitos: Node.js 20+, Rust (rustup) y Visual Studio Build Tools con "Desarrollo para el escritorio con C++".
+![Library](docs/images/library.png)
 
-    npm install
-    npm run tauri dev
+![Color picker, layers and the built-in browser](docs/images/color-browser.png)
 
-Pruebas: `npm test`, `npm run build` y `cargo test` en `src-tauri`. Licencia: GPL-3.0-or-later.
+<img src="docs/images/room.png" alt="Shared room card" width="311">
+
+## Install on Windows
+
+Download `setup.exe` from the [latest release](../../releases/latest) and run it. It installs for your user only, without administrator rights.
+
+The installer has no code signing certificate, so Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
+
+To uninstall: Settings > Apps > Installed apps > Cardomen > Uninstall. Your canvases and images stay in `Pictures\Cardomen`.
+
+The app looks for new versions when it opens. In **Ajustes** you can let them download on their own or check by hand.
+
+## Build from source
+
+You need Node.js 20 or newer, Rust (rustup) and Visual Studio Build Tools with "Desktop development with C++".
+
+```sh
+npm install
+npm run tauri dev
+```
+
+Tests: `npm test`, `npm run build`, and `cargo test` inside `src-tauri`.
+
+## Use
+
+| Keys | Action |
+| --- | --- |
+| `V` `P` `X` `E` | Move, pen, pixel pen, eraser |
+| `S` `K` `G` `Z` | Soft brush, depth brush, bucket, zone |
+| `I` `C` `B` | Eyedropper, layers, library beside the canvas |
+| `F` `0` | Fit everything, zoom to 100% |
+| `H` `R` | Flip, rotate 90° |
+| `Ctrl+T` `N` | New canvas, new note |
+| `Ctrl+O` `Ctrl+E` | Import, export PNG |
+| `Ctrl+L` | Search and browse |
+
+Press `F1` in the app for the full list.
+
+## Releasing
+
+Every push to `main` that changes more than documentation builds the installer and publishes version `0.1.N`. The key that signs updates is created once with `LLAVE.bat`. Keep a copy of `%USERPROFILE%\.tauri\cardomen.key`: without it, installed apps cannot accept further updates.
+
+## Sources and copyright
+
+Cardomen does not host or distribute images. What you capture from the web stays subject to its author's rights, so check them before reusing anything.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
