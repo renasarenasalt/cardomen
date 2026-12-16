@@ -1,4 +1,6 @@
 /** Inicio: everything the app holds, in one list that can be dragged around. */
+import { CHANGES } from '../changelog';
+import { foldSidebar, monoIcons, setMonoIcons, sidebarFolded, type IconStyle } from '../prefs';
 import type { Board, Source } from '../board';
 import { ago, editName, el } from '../dom';
 import { addFolder, removeFolder, renameFolder, type Library } from '../library';
@@ -14,8 +16,8 @@ import { loadCover, saveCover } from '../cover';
 import { coverBanner } from './cover';
 import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
 
-export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; picked: Set<string>; anchor: string; renaming: string };
-export const homeState = (): HomeState => ({ group: 'todo', folder: null, query: '', sort: 'date', view: 'grid', picked: new Set(), anchor: '', renaming: '' });
+export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'general' | 'novedades'; picked: Set<string>; anchor: string; renaming: string };
+export const homeState = (): HomeState => ({ group: 'inicio', folder: null, query: '', sort: 'date', view: 'grid', tab: 'general', picked: new Set(), anchor: '', renaming: '' });
 
 export type HomeActions = {
   session: () => Session;
@@ -36,10 +38,13 @@ export type HomeActions = {
   updates: () => Updates | null;
   version: () => string;
   name: () => string;
+  iconStyle: () => IconStyle;
+  setIconStyle: (style: IconStyle) => void;
 };
 
 /** The side list: each entry is a group of kinds. */
 const GROUPS: { id: string; label: string; icon: string; color: string; types: ThingType[] | null }[] = [
+  { id: 'inicio', icon: 'inicio', label: 'Inicio', color: 'var(--text)', types: null },
   { id: 'todo', icon: 'todo', label: 'Todo', color: 'var(--text)', types: null },
   { id: 'canvas', icon: 'canvas', label: 'Canvas', color: '#f7b98f', types: ['canvas'] },
   { id: 'notas', icon: 'nota', label: 'Notas', color: '#f2766a', types: ['nota'] },
@@ -100,7 +105,18 @@ export function sideButton(glyph: string, color: string, label: HTMLElement, tot
   const mark = el('span', { className: 'mark' });
   mark.innerHTML = icon(glyph);
   mark.style.color = color;
-  return el('button', { className: 'side', 'aria-pressed': pressed }, mark, label, ...(total === null ? [] : [el('small', { textContent: String(total) })]));
+  return el('button', { className: 'side', title: label.textContent ?? '', 'aria-pressed': pressed }, mark, label, ...(total === null ? [] : [el('small', { textContent: String(total) })]));
+}
+
+const PANEL = '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 5v14"/></svg>';
+
+/** The side list of a screen, which can fold down to its icons. */
+export function sidebar(label: string, redraw: () => void, ...children: Node[]) {
+  const folded = sidebarFolded();
+  const toggle = el('button', { className: 'fold-side', title: folded ? 'Abrir la barra' : 'Plegar la barra', 'aria-label': folded ? 'Abrir la barra' : 'Plegar la barra', 'aria-expanded': !folded });
+  toggle.innerHTML = PANEL;
+  toggle.onclick = () => { foldSidebar(!folded); redraw(); };
+  return el('nav', { className: folded ? 'sidebar folded' : 'sidebar', 'aria-label': label }, toggle, ...children);
 }
 
 function picture(source: Source, kind: ThingType, ratio?: number) {
@@ -146,20 +162,84 @@ export function dropTarget(node: HTMLElement, take: (keys: string[]) => void, fo
   });
 }
 
+const STYLES: { id: IconStyle; name: string; note: string }[] = [
+  { id: 'color', name: 'De color', note: 'El de siempre' },
+  { id: 'blanco', name: 'Blanco', note: 'El pez en blanco' },
+  { id: 'vivo', name: 'Animado', note: 'Azules y verdes en movimiento' },
+];
+const FISH = '<svg viewBox="21 36 141 129" aria-hidden="true"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></svg>';
+
+function settingsPage(state: HomeState, act: HomeActions) {
+  const tabs = ([['general', 'General'], ['novedades', 'Novedades']] as const).map(([id, name]) => {
+    const tab = el('button', { className: 'set-tab', role: 'tab', textContent: name, 'aria-selected': state.tab === id });
+    tab.onclick = () => { state.tab = id; act.redraw(); };
+    return tab;
+  });
+  return el('section', { className: 'browse' },
+    el('header', {}, el('h2', { textContent: 'Ajustes' }), el('div', { className: 'tabs-set', role: 'tablist' }, ...tabs)),
+    el('div', { className: 'things board' }, ...(state.tab === 'general' ? general(act) : changes(act.version()))));
+}
+
+function general(act: HomeActions): HTMLElement[] {
+  const toggle = (label: string, checked: boolean, change: (on: boolean) => void) => {
+    const box = el('input', { type: 'checkbox', checked });
+    box.onchange = () => { change(box.checked); act.redraw(); };
+    return el('label', { className: 'switch' }, box, label);
+  };
+  const cards = THEMES.map(theme => {
+    const sample = el('i');
+    sample.style.background = theme.bg;
+    sample.style.setProperty('--p', theme.panel);
+    sample.style.setProperty('--a', theme.accent);
+    const card = el('button', { 'aria-pressed': act.theme() === theme.id }, sample, el('b', { textContent: theme.name }), el('small', { textContent: theme.note }));
+    card.onclick = () => act.setTheme(theme.id);
+    return card;
+  });
+  const styles = STYLES.map(style => {
+    const sample = el('span', { className: `app-sample ${style.id}` });
+    sample.innerHTML = FISH;
+    const card = el('button', { 'aria-pressed': act.iconStyle() === style.id }, sample, el('b', { textContent: style.name }), el('small', { textContent: style.note }));
+    card.onclick = () => act.setIconStyle(style.id);
+    return card;
+  });
+  return [
+    el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards),
+    el('h3', { textContent: 'Icono de la app' }), el('div', { className: 'app-icons' }, ...styles),
+    el('p', { className: 'muted hint', textContent: 'Cambia el logo y, en Windows, el icono de la ventana y la barra de tareas mientras la app está abierta. El acceso directo del escritorio no cambia.' }),
+    el('h3', { textContent: 'Iconos' }), toggle('Iconos de un solo color', monoIcons(), setMonoIcons),
+    el('h3', { textContent: 'Inicio' }), toggle('Mostrar la portada', !loadCover().hidden, on => saveCover({ ...loadCover(), hidden: !on })),
+    ...updatesPanel(act.updates(), act.version()),
+  ];
+}
+
+const changes = (installed: string): HTMLElement[] => CHANGES.map(change =>
+  el('article', { className: 'change' },
+    el('h3', {}, `${change.version} · ${change.title}`),
+    el('small', { textContent: change.version === installed ? `${change.date}, la que tienes` : change.date }),
+    el('ul', {}, ...change.items.map(item => el('li', { textContent: item })))));
+
 export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeState, act: HomeActions) {
   const library = act.library(), session = act.session();
   if (state.folder && !library.folders.includes(state.folder)) state.folder = null;
   const settings = state.group === 'ajustes';
   const group = GROUPS.find(g => g.id === state.group) ?? GROUPS[0];
-  const listed = settings ? [] : listThings(library, session, { type: null, folder: state.folder, query: state.query, sort: state.sort })
+  const start = state.group === 'inicio';
+  // Inicio is not a filter: it shows the latest, whatever was typed or sorted elsewhere.
+  const listed = settings ? [] : listThings(library, session, { type: null, folder: state.folder, query: start ? '' : state.query, sort: start ? 'date' : state.sort })
     .filter(t => !group.types || group.types.includes(t.type));
-  const overview = !settings && state.view === 'grid' && !group.types && !state.folder && !state.query;
+  const overview = !settings && !start && state.view === 'grid' && !group.types && !state.folder && !state.query;
+  const list_ = state.view === 'list' && !start;
   // A folded section keeps its things out of reach: nothing unseen can be picked or deleted.
-  const sections = SECTIONS.map(section => ({ ...section, mine: listed.filter(t => section.types.includes(t.type)) }))
+  const latest = (types: ThingType[]) => listed.filter(t => types.includes(t.type));
+  // On Inicio the newest canvas is the big one, so the row under it starts at the second.
+  const sections = (start
+    ? [{ name: 'Canvas recientes', color: '#f7b98f', shape: 'wide' as const, mine: latest(['canvas']).slice(1, 5) },
+      { name: 'Recientes', color: '#f09fbd', shape: 'feed' as const, mine: latest(['imagen', 'gif', 'video']).slice(0, 12) }]
+    : SECTIONS.map(section => ({ ...section, mine: latest(section.types) })))
     .filter(section => section.mine.length)
     .map(section => ({ ...section, open: !overview || unfolded().has(section.name) }));
   // Each kind gets its own space on the board; the list keeps one order.
-  const things = state.view === 'list' ? listed : sections.flatMap(section => (section.open ? section.mine : []));
+  const things = list_ ? listed : sections.flatMap(section => (section.open ? section.mine : []));
   const keys = things.map(t => t.key);
   for (const key of state.picked) if (!keys.includes(key)) state.picked.delete(key);
   const everything = allThings(library, session);
@@ -170,7 +250,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   const show = (id: string) => { state.group = id; state.folder = null; state.picked.clear(); act.redraw(); };
   const count = (types: ThingType[] | null) => everything.filter(t => !types || types.includes(t.type)).length;
   const groups = GROUPS.filter(g => g.id !== 'audio' || count(g.types)).map(g => {
-    const b = sideButton(g.icon, g.color, el('span', { textContent: g.label }), count(g.types), state.group === g.id && !state.folder);
+    const b = sideButton(g.icon, g.color, el('span', { textContent: g.label }), g.id === 'inicio' ? null : count(g.types), state.group === g.id && !state.folder);
     b.onclick = () => show(g.id);
     return b;
   });
@@ -179,23 +259,11 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   gear.append(el('span', { textContent: 'Ajustes' }));
   gear.onclick = () => show('ajustes');
   const sideFolders = el('div', { className: 'side-folders' });
-  const nav = el('nav', { className: 'sidebar', 'aria-label': 'Tipos' }, ...groups, el('h4', { textContent: 'Carpetas' }), sideFolders, gear);
+  const nav = sidebar('Tipos', act.redraw, ...groups, el('h4', { textContent: 'Carpetas' }), sideFolders, gear);
 
   if (settings) {
     sideFolders.previousElementSibling!.remove();
-    const banner = el('input', { type: 'checkbox', checked: !loadCover().hidden });
-    banner.onchange = () => { saveCover({ ...loadCover(), hidden: !banner.checked }); act.redraw(); };
-    const cards = THEMES.map(theme => {
-      const sample = el('i');
-      sample.style.background = theme.bg;
-      sample.style.setProperty('--p', theme.panel);
-      sample.style.setProperty('--a', theme.accent);
-      const card = el('button', { 'aria-pressed': act.theme() === theme.id }, sample, el('b', { textContent: theme.name }), el('small', { textContent: theme.note }));
-      card.onclick = () => act.setTheme(theme.id);
-      return card;
-    });
-    root.replaceChildren(nav, el('section', { className: 'browse' }, el('header', {}, el('h2', { textContent: 'Ajustes' })),
-      el('div', { className: 'things board' }, el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards), el('h3', { textContent: 'Inicio' }), el('label', { className: 'switch' }, banner, 'Mostrar la portada'), ...updatesPanel(act.updates(), act.version()))));
+    root.replaceChildren(nav, settingsPage(state, act));
     return;
   }
 
@@ -203,6 +271,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   const gather = (moving: string[]) => {
     const next = groupThings(state_(), moving);
     state.folder = null;
+    state.group = 'todo';
     state.renaming = next.folder;
     act.apply(next);
   };
@@ -251,7 +320,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
         ...[...act.session().tabs, ...act.session().closed].map(t => ({ label: t.name, run: () => act.send(moving, t.id) })),
       ] },
       { label: 'Mover a carpeta', sub: act.library().folders.map(f => ({ label: f, run: () => move(moving, f) })) },
-      { label: 'Agrupar en carpeta nueva', keys: 'Ctrl+G', run: () => { const next = groupThings(state_(), moving); state.renaming = next.folder; act.apply(next); } },
+      { label: 'Agrupar en carpeta nueva', keys: 'Ctrl+G', run: () => { const next = groupThings(state_(), moving); state.group = 'todo'; state.folder = null; state.renaming = next.folder; act.apply(next); } },
       ...(thing.tab && !many ? [{ label: 'Duplicar', run: () => act.duplicate(thing.tab!.id) }] : []),
       null,
       { label: many ? `Eliminar (${moving.length})` : 'Eliminar', keys: 'Supr', danger: true, confirm: 'Confirmar: eliminar', run: () => act.remove(moving) },
@@ -377,12 +446,12 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   };
 
   const title = state.folder ?? group.label;
-  const list = el('div', { className: `things ${state.view === 'list' ? 'list' : 'board'}`, role: 'listbox', 'aria-label': title, 'aria-multiselectable': 'true' });
-  if (state.view === 'list') {
+  const list = el('div', { className: `things ${list_ ? 'list' : 'board'}`, role: 'listbox', 'aria-label': title, 'aria-multiselectable': 'true' });
+  if (list_) {
     if (things.length) list.append(el('div', { className: 'head' }, el('span'), ...['Nombre', 'Tipo', 'Carpeta', 'Cambiado'].map(t => el('span', { textContent: t }))));
     list.append(...nodes);
   } else {
-    if (overview) {
+    if (start) {
       const banner = coverBanner(menu, {
         name: act.name, redraw: act.redraw,
         pictures: moving => everything.filter(t => moving.includes(t.key) && t.entry).map(t => t.entry!.source),
@@ -390,6 +459,8 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
       if (banner) list.append(banner);
       const big = hero();
       if (big) list.append(big);
+    }
+    if (overview) {
       // A folder just made has to be in view to be named.
       if (state.renaming) setUnfolded('Carpetas', true);
       list.append(section('Carpetas', '#b7a4f7', library.folders.length, unfolded().has('Carpetas'),
@@ -398,7 +469,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
     }
     for (const { name, color, shape, mine, open: on } of sections) {
       const body = () => el('div', { className: shape === 'feed' ? 'feed' : `cards ${shape}` }, ...nodes.filter((_, i) => mine.includes(things[i])));
-      list.append(section(name, color, mine.length, on, () => mine.slice(0, 4).map(mini), body));
+      list.append(start ? el('section', { className: 'latest' }, el('h3', { textContent: name }), body()) : section(name, color, mine.length, on, () => mine.slice(0, 4).map(mini), body));
     }
     // Things settle in one after another when the view changes, not on every redraw.
     const view = `${state.group}|${state.folder}`;
@@ -418,7 +489,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
       { label: 'Canvas nuevo', keys: 'Ctrl+T', run: act.newCanvas },
       { label: 'Nota rapida', keys: 'N', run: act.newNote },
       { label: 'Importar archivos…', keys: 'Ctrl+O', run: act.importFiles },
-      ...(loadCover().hidden ? [{ label: 'Mostrar portada', run: () => { saveCover({ ...loadCover(), hidden: false }); act.redraw(); } }] : []),
+      ...(start && loadCover().hidden ? [{ label: 'Mostrar portada', run: () => { saveCover({ ...loadCover(), hidden: false }); act.redraw(); } }] : []),
     ]);
   };
 
@@ -426,8 +497,8 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   root.replaceChildren(
     nav,
     el('section', { className: 'browse' },
-      el('header', {}, ...(state.folder ? [button('← Todo', () => open(null))] : []), el('h2', { textContent: title }), el('small', { textContent: `${listed.length}` }), el('span', { className: 'grow' }),
-        button('+ Canvas', act.newCanvas, true), button('+ Nota', act.newNote), button('Importar', act.importFiles), sort, view, filter),
+      el('header', {}, ...(state.folder ? [button('← Todo', () => open(null))] : []), el('h2', { textContent: title }), ...(start ? [] : [el('small', { textContent: `${listed.length}` })]), el('span', { className: 'grow' }),
+        button('+ Canvas', act.newCanvas, true), button('+ Nota', act.newNote), button('Importar', act.importFiles), ...(start ? [] : [sort, view, filter])),
       list));
   list.scrollTop = scroll;
   // A folder just made by dropping is named right away.

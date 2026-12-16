@@ -3,6 +3,8 @@
 
 mod browser;
 mod fetch;
+#[cfg(windows)]
+mod icon;
 mod model;
 mod room;
 mod storage;
@@ -241,13 +243,25 @@ async fn room_leave(shared: tauri::State<'_, Shared>) -> Result<(), String> {
     Ok(())
 }
 
+/// The icon of the running app; the installed shortcut keeps its own.
+#[tauri::command]
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn app_icon(window: tauri::Window, rgba: Vec<u8>, size: i32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let handle = window.hwnd().map_err(|e| e.to_string())?;
+        icon::set(handle.0 as *mut std::ffi::c_void, rgba, size)?;
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![
-            read_doc, write_doc, set_aside_doc, trash_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, bg_model,
+            read_doc, write_doc, set_aside_doc, trash_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, bg_model, app_icon,
             room_host, room_join, room_admit, room_expel, room_send, room_leave,
             browser::browser_open, browser::browser_bounds, browser::browser_action
         ])

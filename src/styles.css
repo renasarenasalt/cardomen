@@ -233,7 +233,8 @@ button.primary:hover{background:var(--text);filter:brightness(.92)}
 .layer[data-over=into]{border:1px dashed var(--accent)}
 
 #bar #open-colors{width:28px}
-#open-colors::after{content:"";display:block;margin:auto;width:18px;height:18px;border-radius:50%;background:conic-gradient(#ff8a7a,#f0c868,#b8f36b,#7fb2ff,#c99bff,#ff8a7a);box-shadow:inset 0 0 0 4px var(--c,#b8f36b)}
+#open-colors svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke-width:3.6;stroke-linecap:butt}
+#open-colors svg circle{fill:var(--c,#b7a4f7);stroke:none}
 #colors{position:absolute;right:14px;top:56px;width:288px;max-height:calc(100% - 132px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:0 16px 16px;background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(34px) saturate(1.5);border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:18px;box-shadow:0 24px 60px #000a,inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent)}
 #colors[hidden]{display:none}
 #colors>*{flex:none}
@@ -537,3 +538,55 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 /* One kind at a time: the page's header already names it. */
 .things.board .fold:disabled { display: none; }
 .things.board section:has(> .fold:disabled) { border-top: 0; padding-top: 0; }
+
+/* ---- A side list folded to its icons ---- */
+.fold-side{flex:none;align-self:flex-end;display:grid;place-items:center;width:32px;height:28px;padding:0;border-radius:8px;color:var(--muted)}
+.fold-side:hover{color:var(--text);background:color-mix(in srgb,var(--text) 8%,transparent)}
+.fold-side svg{width:17px;height:17px}
+.sidebar.folded:not(:has(.rename)){width:54px;padding-left:4px;padding-right:8px;align-items:center}
+.sidebar.folded:not(:has(.rename)) .fold-side{align-self:center}
+.sidebar.folded:not(:has(.rename)) .side{justify-content:center;width:40px;padding:0;gap:0}
+.sidebar.folded:not(:has(.rename)) .side>:not(.mark,svg),.sidebar.folded:not(:has(.rename)) .side-colors{display:none}
+.sidebar.folded:not(:has(.rename)) h4{width:20px;margin:8px 0;font-size:0;border-top:1px solid var(--line)}
+.sidebar.folded:not(:has(.rename)) .side.settings svg{width:17px;height:17px}
+.sidebar.folded:not(:has(.rename)) .side.add{font-size:0}
+.sidebar.folded:not(:has(.rename)) .side.add::after{content:'+';font-size:18px}
+
+/* ---- Inicio ---- */
+.latest{margin-top:26px}
+.latest>h3{margin:0 0 14px;font-size:14px}
+
+/* ---- Ajustes: tabs, app icon, what changed ---- */
+.tabs-set{display:flex;gap:4px;margin-left:18px}
+.tabs-set .set-tab{height:28px;padding:0 14px;border-radius:14px;color:var(--muted)}
+.tabs-set .set-tab[aria-selected=true]{color:var(--text);background:color-mix(in srgb,var(--text) 10%,transparent)}
+.themes+h3,.app-icons+.hint+h3,.switch+h3{margin-top:30px}
+.app-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,180px));gap:14px}
+.app-icons button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;text-align:left;border-radius:16px;border:1.5px solid var(--line)}
+.app-icons button[aria-pressed=true]{border-color:var(--sel)}
+.app-sample{display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:#1b1b1f}
+.app-sample svg{width:40px;height:37px}
+.app-sample.color{background:linear-gradient(140deg,#f6e3b0,#a8e6d4 35%,#55c2b4 70%,#4896b8)}
+.app-sample.color svg{fill:#0b2630}
+.app-sample.blanco svg{fill:#fff}
+.app-sample.vivo svg{fill:url(#fish-live)}
+.hint{max-width:62ch;margin:10px 0 0;font-size:12px}
+.change{max-width:70ch;margin-bottom:26px}
+.change h3{margin:0 0 2px;font-size:15px;color:var(--text)}
+.change small{color:var(--muted)}
+.change ul{margin:8px 0 0;padding-left:18px;line-height:1.7}
+
+/* ---- The app's icon on the logo ---- */
+:root[data-app-icon=blanco] #logo svg,:root[data-app-icon=blanco] .wordmark .fish{fill:#fff}
+:root[data-app-icon=blanco][data-theme=lienzo] #logo svg,:root[data-app-icon=blanco][data-theme=lienzo] .wordmark .fish{fill:var(--text)}
+:root[data-app-icon=vivo] #logo svg,:root[data-app-icon=vivo] .wordmark .fish{fill:url(#fish-live)}
+
+/* ---- Icons in one color ---- */
+:root[data-mono=true] .side .mark,:root[data-mono=true] .mini:not(.nota),:root[data-mono=true] .mini .kind{color:var(--text)!important}
+:root[data-mono=true] .folder,:root[data-mono=true] .fold i{--c:var(--text)!important}
+
+/* ---- The colors in the bottom bar ---- */
+#dots{display:flex;align-items:center;gap:2px}
+#bar .dot.editing::after{box-shadow:0 0 0 2px var(--text),0 0 0 4px var(--accent)}
+#bar .add-dot{width:24px;color:var(--muted);font-size:17px}
+.things.board>section:first-child{border-top:0;padding-top:0}

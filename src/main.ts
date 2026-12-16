@@ -1,3 +1,5 @@
+import { applyIconStyle } from './app-icon';
+import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
 import '@fontsource/outfit/latin-800.css';
 import { getVersion } from '@tauri-apps/api/app';
@@ -424,12 +426,63 @@ stage.addEventListener('wheel', e => {
 const colorsPanel = $('#colors');
 let beforePick: Tool = 'pen';
 
+/* The colors at hand in the bottom bar: yours to add, change and remove. */
+let dots = barColors();
+let editing: number | null = null; // the dot that follows what is chosen in the colors window
+const inkColor = () => (theme.dark ? '#f4f1f6' : '#24123a');
+const dotColor = (c: string) => (c === INK ? inkColor() : c);
+const keepDots = (next: string[]) => { dots = next; saveBarColors(dots); drawDots(); };
+
+function editDot(at: number) {
+  useColor(dotColor(dots[at]));
+  editing = at;
+  colorsPanel.hidden = false;
+  drawColors();
+  drawDots();
+  notice('Lo que elijas en la ventana de colores queda en ese punto.');
+}
+
+function drawDots() {
+  const host = $('#dots');
+  host.replaceChildren(...dots.map((entry, at) => {
+    const value = dotColor(entry);
+    const dot = el('button', { className: editing === at ? 'dot editing' : 'dot', title: 'Clic derecho: cambiar o quitar', 'aria-label': `Color ${value}`, 'aria-pressed': color === value });
+    dot.dataset.color = value;
+    dot.style.setProperty('--c', value);
+    dot.onclick = () => { editing = null; useColor(value); drawColors(); drawDots(); };
+    dot.ondblclick = () => editDot(at);
+    dot.oncontextmenu = e => {
+      e.preventDefault();
+      showMenu(menu, e.clientX, e.clientY, [
+        { label: 'Cambiar este color', run: () => editDot(at) },
+        { label: 'Poner aquí el color actual', run: () => keepDots(replaceColor(dots, at, color)) },
+        { label: 'Quitar', danger: true, disabled: dots.length < 2, run: () => { editing = null; keepDots(removeColor(dots, at)); } },
+        null,
+        { label: 'Volver a los originales', run: () => { editing = null; keepDots([...DEFAULT_COLORS]); } },
+      ]);
+    };
+    return dot;
+  }));
+  if (dots.length < MAX_COLORS) {
+    const add = el('button', { className: 'add-dot', title: 'Guardar un color en la barra', 'aria-label': 'Agregar color', textContent: '+' });
+    add.onclick = () => {
+      const next = addColor(dots, color);
+      if (next !== dots) { keepDots(next); return; }
+      colorsPanel.hidden = false;
+      drawColors();
+      notice('Elige otro color y toca + para guardarlo');
+    };
+    host.append(add);
+  }
+}
+
 function showColor(next: string) {
   color = next;
   $<HTMLElement>('#open-colors').style.setProperty('--c', next);
 }
 function useColor(next: string) {
   showColor(next);
+  if (editing !== null && !colorsPanel.hidden) { dots = replaceColor(dots, editing, next); saveBarColors(dots); drawDots(); }
   all('[data-color]').forEach(o => o.setAttribute('aria-pressed', String(o.dataset.color === next)));
   const paintable = chosen().filter(i => i.kind !== 'image' && i.kind !== 'card');
   // With something selected the color applies to it; otherwise it is for drawing next.
@@ -474,12 +527,12 @@ function drawColors() {
     color: () => color,
     preview: showColor,
     use: useColor,
-    close: () => { colorsPanel.hidden = true; },
+    close: () => { colorsPanel.hidden = true; editing = null; drawDots(); },
     pick: startPick,
     place: colors => placeSwatches(colors, screenToWorld(camera, middle())),
   });
 }
-$('#open-colors').onclick = () => { colorsPanel.hidden = !colorsPanel.hidden; drawColors(); };
+$('#open-colors').onclick = () => { colorsPanel.hidden = !colorsPanel.hidden; editing = null; drawColors(); drawDots(); };
 
 /** The five main colors of the selected pictures, as squares and as a palette. */
 async function extractColors() {
@@ -931,16 +984,14 @@ function renameThing(thing: Thing, name: string) {
 }
 
 let theme = savedTheme();
-/** Applies a theme to the page and the drawing. The last ink dot flips so it stays visible. */
+/** Applies a theme to the page and the drawing. The ink color flips so it stays visible. */
 function useTheme(next: typeof theme) {
+  const was = inkColor();
   theme = next;
   applyTheme(theme);
   setSelectionColor(theme.text);
-  const ink = [...document.querySelectorAll<HTMLElement>('#bar .dot')].at(-1)!;
-  const was = ink.dataset.color!, now = theme.dark ? '#f4f1f6' : '#24123a';
-  ink.dataset.color = now;
-  ink.style.setProperty('--c', now);
-  if (color === was) useColor(now);
+  if (color === was) useColor(inkColor());
+  drawDots();
   if (screen === 'home') redraw();
 }
 
@@ -982,6 +1033,8 @@ function redraw() {
     updates: () => updates,
     version: () => version,
     name: () => profile.name,
+    iconStyle: savedIconStyle,
+    setIconStyle: style => { saveIconStyle(style); applyIconStyle(style); redraw(); },
   });
   else if (screen === 'library') renderLibrary($('#library'), menu, shelf, {
     library: getLibrary, change: changeLibrary, redraw, save: scheduleSave, details: showDetails,
@@ -1043,7 +1096,12 @@ async function removeBoard(id: string) {
   scheduleSave();
 }
 
-$('#go-home').onclick = () => setScreen(screen === 'home' ? 'canvas' : 'home');
+$('#go-home').onclick = () => {
+  if (screen === 'home' && home.group === 'inicio') return setScreen('canvas');
+  home.group = 'inicio';
+  home.folder = null;
+  setScreen('home');
+};
 const toggleLibrary = () => setScreen(screen === 'library' ? 'canvas' : 'library');
 $('#go-library').onclick = toggleLibrary;
 const search = setupSearch(openPage, text => { shelf.query = text; shelf.folder = null; setScreen('library'); });
@@ -1336,7 +1394,7 @@ addEventListener('keydown', e => {
   if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
   if (e.key === 'Escape' && !menu.hidden) { closeMenu(menu); return; }
   if (ctrl && key === 'l') { e.preventDefault(); search.open(true); return; }
-  if (ctrl && key === 'h') { e.preventDefault(); setScreen('home'); return; }
+  if (ctrl && key === 'h') { e.preventDefault(); home.group = 'inicio'; home.folder = null; setScreen('home'); return; }
   if (ctrl && key === 'b') { e.preventDefault(); toggleLibrary(); return; }
   if (ctrl && key === 'o') { e.preventDefault(); importInput.click(); return; }
   if (ctrl && key === 'e') { e.preventDefault(); void exportAs('png'); return; }
@@ -1543,7 +1601,6 @@ addEventListener('paste', e => {
 all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool as Tool)));
 $('#shapes').onclick = () => { $('#shape-menu').hidden = !$('#shape-menu').hidden; };
 addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#shape-menu, #shapes')) $('#shape-menu').hidden = true; }, true);
-all('[data-color]').forEach(b => (b.onclick = () => { useColor(b.dataset.color!); drawColors(); }));
 all('[data-size]').forEach(b => (b.onclick = () => { size = Number(b.dataset.size); all('[data-size]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); }));
 $('#undo').onclick = undo;
 $('#redo').onclick = redo;
@@ -1575,6 +1632,8 @@ async function restore() {
   scheduleSave();
   $('#toggle-shelf').setAttribute('aria-pressed', String(shelfOpen));
   useTheme(theme);
+  setMonoIcons(monoIcons());
+  applyIconStyle(savedIconStyle());
   setScreen('home');
   if (desktop) void getVersion().then(v => { version = v; redraw(); });
   void updates?.check();

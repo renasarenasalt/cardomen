@@ -6,7 +6,7 @@ import { showMenu } from '../menu';
 import { isPicture, kindOf } from '../media';
 import { palette, type Family } from '../palette';
 import { thumbUrl, withOriginal } from '../thumbs';
-import { hue, sideButton } from './home';
+import { hue, sidebar, sideButton } from './home';
 
 export type LibraryState = { folder: string | null; query: string; color: Family | null; picked: Set<string> };
 export const libraryState = (): LibraryState => ({ folder: null, query: '', color: null, picked: new Set() });
@@ -105,7 +105,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
     return button;
   };
 
-  const newFolder = el('button', { className: 'side add', textContent: '+ Carpeta' });
+  const newFolder = el('button', { className: 'side add', title: 'Carpeta nueva', textContent: '+ Carpeta' });
   newFolder.onclick = () => editName(newFolder, '', value => {
     if (!value?.trim()) return act.redraw();
     const next = addFolder(act.library(), value);
@@ -183,7 +183,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
   const scroll = root.querySelector('.tiles')?.scrollTop ?? 0;
   const grid = el('div', { className: 'tiles' }, el('div', { className: 'columns' }, ...tiles));
   root.replaceChildren(
-    el('nav', { className: 'sidebar', 'aria-label': 'Carpetas' }, chip(null), el('h4', { textContent: 'Carpetas' }), ...lib.folders.map(chip), newFolder,
+    sidebar('Carpetas', act.redraw, chip(null), el('h4', { textContent: 'Carpetas' }), ...lib.folders.map(chip), newFolder,
       el('h4', { textContent: 'Color' }), el('div', { className: 'side-colors' }, ...dots)),
     el('section', { className: 'browse' },
       el('header', {}, el('h2', { textContent: state.folder ?? 'Todo' }), el('small', { textContent: String(shown.length), title: 'Arrastra o pega (Ctrl+V) para agregar. Doble clic: detalles.' }),

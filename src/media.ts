@@ -33,6 +33,7 @@ export const MIME: Record<string, string> = {
 
 /** Outline icons, 24x24 paths, one per kind of thing. */
 export const ICONS: Record<string, string> = {
+  inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   todo: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   canvas: 'M4 5h16v14H4zM8 14c2-5 4 1 6-2s2-2 2-2',
   imagen: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
