@@ -40,6 +40,7 @@ export type HomeActions = {
   name: () => string;
   iconStyle: () => IconStyle;
   setIconStyle: (style: IconStyle) => void;
+  openPage: (url: string) => void;
 };
 
 /** The side list: each entry is a group of kinds. */
@@ -209,7 +210,21 @@ function general(act: HomeActions): HTMLElement[] {
     el('h3', { textContent: 'Iconos' }), toggle('Iconos de un solo color', monoIcons(), setMonoIcons),
     el('h3', { textContent: 'Inicio' }), toggle('Mostrar la portada', !loadCover().hidden, on => saveCover({ ...loadCover(), hidden: !on })),
     ...updatesPanel(act.updates(), act.version()),
+    ...credits(act),
   ];
+}
+
+const GITHUB = 'https://github.com/renasarenasalt';
+/** Empty until there is a Ko-fi page: the button says so meanwhile. */
+const KOFI = '';
+
+function credits(act: HomeActions): HTMLElement[] {
+  const github = el('button', { className: 'credit', textContent: 'GitHub: renasarenasalt' });
+  github.onclick = () => act.openPage(GITHUB);
+  const kofi = el('button', { className: 'credit', textContent: KOFI ? 'Apóyame en Ko-fi' : 'Ko-fi (pronto)', disabled: !KOFI });
+  kofi.onclick = () => act.openPage(KOFI);
+  return [el('h3', { textContent: 'Créditos' }), el('p', { className: 'muted made', textContent: 'Cardomen está hecho por Renas. Código abierto, licencia GPL-3.0.' }),
+    el('div', { className: 'credits' }, github, kofi)];
 }
 
 const changes = (installed: string): HTMLElement[] => CHANGES.map(change =>

@@ -5,10 +5,13 @@ import { loadPoster } from './thumbs';
 import { GifSource, GifSprite } from 'pixi.js/gif';
 import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { getStroke, getStrokePoints } from 'perfect-freehand';
-import { oneCap } from './outline';
+import { oneCap, uncross } from './outline';
 import type { Item, PixelData, ShapeData, Source, StrokeData } from './board';
 import { cardLines, PLAY, type CardInfo, type CardItem } from './cards';
 import { gray } from './color';
+import { paintItem } from './paint';
+import type { Ring } from './fill';
+import { dashes } from './zone';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
 import { isLine } from './shapes';
 import { readImage, sourceKey } from './store';
@@ -29,15 +32,40 @@ export function drawStroke(g: Graphics, s: StrokeData) {
     simulatePressure: false,
     last: true,
   };
-  const outline = getStroke(s.points, options);
   g.clear();
-  // Only a see-through color shows overlaps, so solid strokes skip the trimming.
-  const shape = s.color.length > 7 && outline.length > 2
-    ? oneCap(outline, getStrokePoints(s.points, options).at(-1)!.point as [number, number])
-    : outline;
-  if (shape.length > 2) g.poly(shape.flat()).fill(s.color);
-  else g.circle(s.points[0][0], s.points[0][1], s.size / 2).fill(s.color);
+  for (const points of uncross(s.points, s.size)) {
+    const outline = getStroke(points, options);
+    // Only a see-through color shows overlaps, so solid strokes skip the trimming.
+    const shape = s.color.length > 7 && outline.length > 2
+      ? oneCap(outline, getStrokePoints(points, options).at(-1)!.point as [number, number])
+      : outline;
+    if (shape.length > 2) g.poly(shape.flat()).fill(s.color);
+    else g.circle(points[0][0], points[0][1], s.size / 2).fill(s.color);
+  }
 }
+
+/**
+ * Soft brushes and fills are painted on a canvas of their own and shown as a picture:
+ * the same painter as the exported file, with no seams or triangle glitches.
+ */
+function painted(item: Item, detail: number): Sprite {
+  const box = boundsOf([item])!;
+  const pad = 2 + ('size' in item ? item.size : 0) * 0.3;
+  const x = box.x - pad, y = box.y - pad, w = box.w + 2 * pad, h = box.h + 2 * pad;
+  const scale = Math.min(detail, 2048 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(w * scale));
+  canvas.height = Math.max(1, Math.ceil(h * scale));
+  const g = canvas.getContext('2d')!;
+  g.scale(scale, scale);
+  g.translate(-x, -y);
+  paintItem(g, item, { picture: () => null, card: () => { throw new Error('no cards here'); } });
+  const sprite = new Sprite(Texture.from(canvas, true));
+  sprite.position.set(x, y);
+  sprite.scale.set(1 / scale);
+  return sprite;
+}
+const unpaint = (sprite: Sprite) => sprite.destroy({ texture: true, textureSource: true });
 
 export function drawShape(g: Graphics, s: ShapeData, keep = false) {
   if (!keep) g.clear();
@@ -89,7 +117,8 @@ function videoNode(info: CardInfo, still: Texture): Container {
 }
 
 /** A GIF sprite shares its frames: passing destroy options would free them for every copy. */
-const drop = (node: Container) => (node instanceof GifSprite ? node.destroy() : node.destroy({ children: true }));
+const rasters = new WeakSet<Container>(); // nodes that own their texture
+const drop = (node: Container) => (rasters.has(node) ? unpaint(node as Sprite) : node instanceof GifSprite ? node.destroy() : node.destroy({ children: true }));
 
 function cardNode(info: CardInfo): Container {
   const node = new Container();
@@ -125,12 +154,39 @@ export async function createRenderer(host: HTMLElement) {
   const missing = new Set<string>();
   const selection = new Graphics();
   world.addChild(selection, live);
+  const fence = new Graphics(); // the border of the zone, over everything
+  let fenced: Ring[] = [];
+  const drawFence = () => {
+    fence.clear();
+    if (!fenced.length) return;
+    const px = 1 / world.scale.x;
+    for (const [color, width] of [['#000000', 3], ['#ffffff', 1.4]] as const) {
+      for (const [ax, ay, bx, by] of dashes(fenced, 6 * px, 4 * px)) fence.moveTo(ax, ay).lineTo(bx, by);
+      fence.stroke({ color, width: width * px });
+    }
+  };
+  world.addChild(fence);
+  let wet: Sprite | null = null; // the soft stroke being drawn
+  const dry = () => { if (wet) { unpaint(wet); wet = null; } };
 
   return {
     live,
+    /** Shows a soft or one-sided stroke while it is drawn. */
+    wet(stroke: StrokeData) {
+      dry();
+      wet = painted({ kind: 'stroke', id: 'live', ...stroke }, world.scale.x);
+      world.addChild(wet);
+    },
+    clearLive() { live.clear(); dry(); },
     setCamera(c: Camera) {
       world.position.set(c.x, c.y);
       world.scale.set(c.zoom);
+      drawFence();
+    },
+    zone(rings: Ring[] | null) {
+      fenced = rings ?? [];
+      drawFence();
+      world.setChildIndex(fence, world.children.length - 1);
     },
     /** Loads an image once; rejects when it cannot be read. */
     async load(source: Source): Promise<Texture> {
@@ -189,7 +245,11 @@ export async function createRenderer(host: HTMLElement) {
         if (node && item.kind !== 'image' && drawn.get(item.id) !== item) { drop(node); node = undefined; }
         if (!node) {
           const tone = <T extends { color: string; fill?: string }>(v: T): T => (mono ? { ...v, color: gray(v.color), fill: v.fill && gray(v.fill) } : v);
-          if (item.kind === 'stroke') { const g = new Graphics(); drawStroke(g, tone(item)); node = g; }
+          if (item.kind === 'fill' || (item.kind === 'stroke' && (item.nib || item.clip))) {
+            node = painted(mono ? { ...item, color: gray(item.color) } : item, 2);
+            rasters.add(node);
+          }
+          else if (item.kind === 'stroke') { const g = new Graphics(); drawStroke(g, tone(item)); node = g; }
           else if (item.kind === 'pixels') { const g = new Graphics(); drawPixels(g, tone(item)); node = g; }
           else if (item.kind === 'shape') node = shapeNode(tone(item), item.id !== hidden);
           else if (item.kind === 'card') node = !info ? new Container() : texture ? videoNode(info, texture) : cardNode(info);

@@ -1,11 +1,12 @@
 import type { Point } from './camera';
 import type { Activity } from './activity';
 import type { Cell } from './pixels';
+import { fillHit, insideRings, type FillData, type Ring } from './fill';
 import { translate } from './select';
 import { reroute, type Shape } from './shapes';
 import { contains } from './transform';
 
-export type StrokeData = { color: string; size: number; pressure: boolean; points: [number, number, number][] };
+export type StrokeData = { color: string; size: number; pressure: boolean; points: [number, number, number][]; nib?: 'soft' | 'side'; clip?: Ring[] };
 export type Source = { kind: 'file'; name: string } | { kind: 'link'; url: string; page: string; title: string };
 export type ImageData = { source: Source; x: number; y: number; w: number; h: number; rot?: number; flip?: boolean };
 export type ShapeData = {
@@ -22,7 +23,7 @@ export type PixelData = { color: string; x: number; y: number; cell: number; cel
 /** Items without a layer belong to the first one. */
 export type Item = { id: string; layer?: string } & (
   ({ kind: 'stroke' } & StrokeData) | ({ kind: 'image' } & ImageData) | ({ kind: 'shape' } & ShapeData) | ({ kind: 'pixels' } & PixelData)
-  | ({ kind: 'card' } & CardData));
+  | ({ kind: 'card' } & CardData) | ({ kind: 'fill' } & FillData));
 
 function distToSegment(p: Point, a: number[], b: number[]): number {
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -32,6 +33,8 @@ function distToSegment(p: Point, a: number[], b: number[]): number {
 }
 
 export function strokeHit(s: StrokeData, p: Point, radius: number): boolean {
+  // Paint held to a zone is not there outside it.
+  if (s.clip && !insideRings(s.clip, p.x, p.y)) return false;
   const reach = radius + s.size / 2;
   return s.points.some((a, n) => distToSegment(p, a, s.points[n + 1] ?? a) <= reach);
 }
@@ -55,10 +58,11 @@ const SHARED_STEPS = 100;
 
 export function validItem(i: any): i is Item {
   if (!i || typeof i.id !== 'string') return false;
-  return (i.kind === 'stroke' && Array.isArray(i.points) && i.points.length > 0) || (i.kind === 'image' && !!i.source?.kind)
+  return (i.kind === 'stroke' && Array.isArray(i.points) && i.points.length > 0 && (!i.clip || Array.isArray(i.clip))) || (i.kind === 'image' && !!i.source?.kind)
     || (i.kind === 'shape' && typeof i.shape === 'string' && Number.isFinite(i.x + i.y + i.w + i.h))
     || (i.kind === 'pixels' && Array.isArray(i.cells) && i.cell > 0)
-    || (i.kind === 'card' && typeof i.card === 'string' && Number.isFinite(i.x + i.y + i.w + i.h));
+    || (i.kind === 'card' && typeof i.card === 'string' && Number.isFinite(i.x + i.y + i.w + i.h))
+    || (i.kind === 'fill' && typeof i.color === 'string' && Array.isArray(i.rings) && Number.isFinite(i.x + i.y + i.w + i.h));
 }
 
 /** Replaces what is listed, drops what was removed and adds only what nobody had. */
@@ -143,6 +147,15 @@ export class Board {
   addImage(data: ImageData): Item { return this.add({ kind: 'image', id: crypto.randomUUID(), ...data }); }
   addShape(data: ShapeData): Item { return this.add({ kind: 'shape', id: crypto.randomUUID(), ...data }); }
   addPixels(data: PixelData): Item { return this.add({ kind: 'pixels', id: crypto.randomUUID(), ...data }); }
+  /** A bucket fill goes under its layer's lines, or on top when it covers something drawn. */
+  addFill(data: FillData, under: boolean): Item {
+    if (!under) return this.add({ kind: 'fill', id: crypto.randomUUID(), ...data });
+    this.save();
+    const layer = this.layers.some(l => l.id === this.active) ? this.active : this.layers[0].id;
+    const item: Item = { kind: 'fill', id: crypto.randomUUID(), layer, ...data };
+    this.commit([item, ...this.items]);
+    return this.items.find(i => i.id === item.id)!;
+  }
   addCard(data: CardData): Item { return this.add({ kind: 'card', id: crypto.randomUUID(), ...data }); }
 
   /** Adds ready-made items to the active layer, in one undo step. */
@@ -327,7 +340,7 @@ export class Board {
         });
         if (cells.length !== i.cells.length) changed = true;
         if (cells.length === i.cells.length) kept.push(i); else if (cells.length) kept.push({ ...i, cells });
-      } else if ((i.kind === 'stroke' && strokeHit(i, p, radius)) || (i.kind === 'shape' && shapeHit(i, p, radius))) changed = true;
+      } else if ((i.kind === 'fill' && fillHit(i, p.x, p.y)) || (i.kind === 'stroke' && strokeHit(i, p, radius)) || (i.kind === 'shape' && shapeHit(i, p, radius))) changed = true;
       else kept.push(i);
     }
     if (!changed) return false;

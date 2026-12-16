@@ -2,6 +2,8 @@
 import { shapeHit, strokeHit, type Item } from './board';
 import type { Point } from './camera';
 import { isLine } from './shapes';
+import { fillHit } from './fill';
+import { mapRings } from './zone';
 import { contains, corners } from './transform';
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -41,6 +43,7 @@ function touches(item: Item, p: Point, reach: number): boolean {
   if (item.kind === 'pixels') return item.cells.some(([cx, cy]) =>
     p.x >= item.x + cx * item.cell - reach && p.x <= item.x + (cx + 1) * item.cell + reach &&
     p.y >= item.y + cy * item.cell - reach && p.y <= item.y + (cy + 1) * item.cell + reach);
+  if (item.kind === 'fill') return fillHit(item, p.x, p.y);
   // A click inside a box selects it, so its label is easy to reach.
   return (!isLine(item) && contains(item, p)) || shapeHit(item, p, reach);
 }
@@ -50,13 +53,17 @@ export const hit = (items: Item[], p: Point, reach: number): Item | undefined =>
 
 export function translate(item: Item, dx: number, dy: number): Item {
   if (item.kind !== 'stroke') return { ...item, x: item.x + dx, y: item.y + dy };
-  return { ...item, points: item.points.map(([x, y, p]) => [x + dx, y + dy, p]) };
+  const clip = item.clip && mapRings(item.clip, (x, y) => [x + dx, y + dy]);
+  return { ...item, clip, points: item.points.map(([x, y, p]) => [x + dx, y + dy, p]) };
 }
 
 export function scaleItem(item: Item, anchor: Point, k: number): Item {
   const sx = (x: number) => anchor.x + (x - anchor.x) * k;
   const sy = (y: number) => anchor.y + (y - anchor.y) * k;
-  if (item.kind === 'stroke') return { ...item, size: item.size * k, points: item.points.map(([x, y, p]) => [sx(x), sy(y), p]) };
+  if (item.kind === 'stroke') {
+    const clip = item.clip && mapRings(item.clip, (x, y) => [sx(x), sy(y)]);
+    return { ...item, clip, size: item.size * k, points: item.points.map(([x, y, p]) => [sx(x), sy(y), p]) };
+  }
   if (item.kind === 'pixels') return { ...item, x: sx(item.x), y: sy(item.y), cell: item.cell * k };
   const moved = { ...item, x: sx(item.x), y: sy(item.y), w: item.w * k, h: item.h * k };
   return moved.kind === 'shape' ? { ...moved, size: moved.size * k, font: moved.font * k } : moved;

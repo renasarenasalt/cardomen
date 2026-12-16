@@ -3,6 +3,9 @@ import { getStroke } from 'perfect-freehand';
 import type { Item } from './board';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
 import { gray } from './color';
+import type { FillData, Ring } from './fill';
+import { mapRings } from './zone';
+import { alphaOf, paintNib } from './nib';
 import { cardLines, type CardInfo } from './cards';
 
 export type PaintContext = {
@@ -12,10 +15,29 @@ export type PaintContext = {
   mono?: (item: Item) => boolean;
 };
 
+/** Closed outlines as one path. */
+export function ringsPath(g: CanvasRenderingContext2D, rings: Ring[]) {
+  g.beginPath();
+  for (const ring of rings) {
+    ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+  }
+}
+
+export function paintFill(g: CanvasRenderingContext2D, f: FillData, color: string) {
+  g.fillStyle = color;
+  ringsPath(g, mapRings(f.rings, (x, y) => [f.x + x * f.w, f.y + y * f.h]));
+  g.fill('evenodd');
+}
+
 export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintContext) {
   const mono = env.mono?.(item) ?? false;
   const tone = (color: string) => (mono ? gray(color) : color);
   g.save();
+  if (item.kind === 'stroke' && item.clip) {
+    ringsPath(g, item.clip);
+    g.clip('evenodd');
+  }
   if (mono) g.filter = 'grayscale(1)';
   if (item.kind === 'image') {
     g.translate(item.x + item.w / 2, item.y + item.h / 2);
@@ -71,6 +93,11 @@ export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintCon
       g.textBaseline = 'middle';
       lines.forEach((line, i) => g.fillText(line, at.x, at.y + (i - (lines.length - 1) / 2) * item.font * 1.25));
     }
+  } else if (item.kind === 'fill') {
+    paintFill(g, item, tone(item.color));
+  } else if (item.nib) {
+    g.globalAlpha *= alphaOf(item.color);
+    paintNib(g, { ...item, color: tone(item.color.slice(0, 7)) });
   } else {
     const shape = getStroke(item.points, { size: item.size, thinning: item.pressure ? 0.7 : 0, simulatePressure: false, last: true });
     g.fillStyle = tone(item.color);

@@ -1,3 +1,5 @@
+import { flood, grow, insideRings, ringsOf, toFill, type Ring } from './fill';
+import { cellsInside } from './zone';
 import { cellFor, clampSize, MAX_SIZE, MIN_SIZE, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
 import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
@@ -20,7 +22,7 @@ import { renderShelf } from './screens/shelf';
 import { renderLayers } from './layers';
 import { bindableAt, isLine, makeBox, release, reroute, snap45, type Shape } from './shapes';
 import { setupBrowser, type Capture } from './browser';
-import { panBy, screenToWorld, zoomAt, type Camera, type Point } from './camera';
+import { panBy, screenToWorld, zoomAt, type Camera, type Point, worldToScreen } from './camera';
 import { masonry } from './layout';
 import { el, editName } from './dom';
 import { addEntry, emptyLibrary, entryKey, removeNote, savePalette, saveNote, upgrade, type Entry, type Library, type Note } from './library';
@@ -41,7 +43,7 @@ import { createUpdates, type Updates } from './updates';
 import { tauriSource } from './tauri-updates';
 import { hex, inkOn } from './color';
 import { keepColor, renderColors } from './colors-panel';
-import { paintItem } from './paint';
+import { paintItem, ringsPath } from './paint';
 import { palette as paletteOf } from './palette';
 import { contains, corners, resizeFromCorner, rotateHandle, rotationTo } from './transform';
 import { defaultProfile, readProfile, saveProfile, WELCOME, type Profile } from './profile';
@@ -61,7 +63,7 @@ let library: Library = emptyLibrary();
 const boards = new Map<string, Board>();
 let board = new Board();
 let camera: Camera = { x: 0, y: 0, zoom: 1 };
-type Tool = 'move' | 'pen' | 'pixel' | 'erase' | 'pick' | ShapeData['shape'];
+type Tool = 'move' | 'zone' | 'soft' | 'side' | 'bucket' | 'pen' | 'pixel' | 'erase' | 'pick' | ShapeData['shape'];
 let tool: Tool = 'pen';
 const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'text'];
 let highlight: string | undefined; // what an arrow end would stick to
@@ -86,7 +88,10 @@ type Action =
   | { type: 'shape'; data: ShapeData; start: Point }
   | { type: 'write'; data?: ShapeData; id?: string }
   | { type: 'rotate'; from: ImageItem; started: boolean }
-  | { type: 'erase' };
+  | { type: 'erase' }
+  | { type: 'zone'; points: [number, number][] };
+/** While on, the brushes only paint inside it. */
+let zone: Ring[] | null = null;
 let action: Action | null = null;
 let activePointer: number | null = null;
 
@@ -178,9 +183,10 @@ async function showTab() {
   if (id !== session.active) return;
   action = null;
   activePointer = null;
-  view.live.clear();
+  view.clearLive();
   board = next;
   selected = new Set();
+  setZone(null);
   camera = session.tabs.find(t => t.id === id)?.camera ?? { x: 0, y: 0, zoom: 1 };
   loadTextures(board);
   refresh();
@@ -271,17 +277,24 @@ stage.addEventListener('pointerdown', e => {
   const current = e.button === 5 ? 'erase' : tool;
   if (e.button === 1 || space) action = { type: 'pan', last: screen };
   else if (e.button !== 0 && e.button !== 5) action = null;
-  else if (current === 'pen') {
-    action = { type: 'draw', stroke: { color, size: size / camera.zoom, pressure: e.pointerType === 'pen', points: [point(e)] } };
-    drawStroke(view.live, action.stroke);
+  else if (current === 'pen' || current === 'soft' || current === 'side') {
+    // The soft brushes are wider than the pencil at the same setting, or their shading would not show.
+    const nib = current === 'pen' ? undefined : current;
+    action = { type: 'draw', stroke: { color, size: (size * (nib ? 3 : 1)) / camera.zoom, pressure: e.pointerType === 'pen', points: [point(e)], nib, clip: zone ?? undefined } };
+    showStroke(action.stroke);
     $('#hint').hidden = true;
   } else if (current === 'pixel') {
     const cell = cellFor(size);
     const at: Cell = [Math.floor(world.x / cell), Math.floor(world.y / cell)];
-    const cells = stamp(at, brushCells(e.pointerType === 'pen', e.pressure));
+    const cells = inZone(stamp(at, brushCells(e.pointerType === 'pen', e.pressure)), cell);
     action = { type: 'paint', data: { color, x: 0, y: 0, cell, cells }, last: at, seen: new Set(cells.map(String)) };
     drawPixels(view.live, action.data);
     $('#hint').hidden = true;
+  } else if (current === 'zone') {
+    action = { type: 'zone', points: [[world.x, world.y]] };
+  } else if (current === 'bucket') {
+    action = null;
+    void pour(world);
   } else if (current === 'pick') {
     action = null;
     void sample(world);
@@ -296,7 +309,7 @@ stage.addEventListener('pointerdown', e => {
     $('#hint').hidden = true;
   } else if (current === 'erase') {
     action = { type: 'erase' };
-    board.eraseAt(world, 10 / camera.zoom);
+    erase(world);
     refresh();
   } else {
     action = handleAt(world);
@@ -325,7 +338,7 @@ stage.addEventListener('pointermove', e => {
   if (!action || e.pointerId !== activePointer) return;
   if (action.type === 'draw') {
     for (const c of e.getCoalescedEvents?.() ?? [e]) action.stroke.points.push(point(c));
-    drawStroke(view.live, action.stroke);
+    showStroke(action.stroke);
     return;
   }
   const world = screenToWorld(camera, pointer);
@@ -334,7 +347,7 @@ stage.addEventListener('pointermove', e => {
     const at: Cell = [Math.floor(world.x / action.data.cell), Math.floor(world.y / action.data.cell)];
     // Pressing harder with a stylus leaves a wider mark, as with the vector pencil.
     const width = brushCells(e.pointerType === 'pen', e.pressure);
-    for (const step of linePixels(action.last, at)) for (const c of stamp(step, width)) if (!action.seen.has(String(c))) { action.seen.add(String(c)); action.data.cells.push(c); }
+    for (const step of linePixels(action.last, at)) for (const c of inZone(stamp(step, width), action.data.cell)) if (!action.seen.has(String(c))) { action.seen.add(String(c)); action.data.cells.push(c); }
     action.last = at;
     drawPixels(view.live, action.data);
     return;
@@ -357,7 +370,11 @@ stage.addEventListener('pointermove', e => {
   if (action.type === 'pan') {
     camera = panBy(camera, pointer.x - action.last.x, pointer.y - action.last.y);
     action.last = pointer;
-  } else if (action.type === 'erase') board.eraseAt(world, 10 / camera.zoom);
+  } else if (action.type === 'erase') erase(world);
+  else if (action.type === 'zone') {
+    action.points.push([world.x, world.y]);
+    view.zone([action.points]);
+  }
   else if (action.type === 'marquee') {
     action.rect.w = world.x - action.rect.x;
     action.rect.h = world.y - action.rect.y;
@@ -400,13 +417,14 @@ function finish(e: PointerEvent) {
     if (item?.kind === 'card' && item.card === 'video'
       && Math.hypot(at.x - item.x - item.w / 2, at.y - item.y - item.h / 2) <= PLAY * item.w / CARD_SIZE.video[0]) openCard(item);
   }
-  if (action?.type === 'draw') { board.addStroke(action.stroke); view.live.clear(); }
-  if (action?.type === 'paint') { board.addPixels(action.data); view.live.clear(); }
+  if (action?.type === 'draw') { board.addStroke(action.stroke); view.clearLive(); }
+  if (action?.type === 'paint') { if (action.data.cells.length) board.addPixels(action.data); view.clearLive(); }
+  if (action?.type === 'zone') void closeZone(action.points);
   if (action?.type === 'shape') finishShape(action.data, action.start);
   if (action?.type === 'write' && e.type === 'pointerup') { const w = action; setTool('move'); writeLabel(w.id, w.data); }
   highlight = undefined;
   // Where the time goes decides what the thumbnail shows. Panning does not count.
-  if (action && action.type !== 'pan' && action.type !== 'marquee' && !(action.type === 'move' && !action.started)) {
+  if (action && action.type !== 'pan' && action.type !== 'marquee' && action.type !== 'zone' && !(action.type === 'move' && !action.started)) {
     const spent = Math.min(60000, Math.max(500, performance.now() - actionStart));
     board.activity = addActivity(board.activity, screenToWorld(camera, local(e)), Math.round(spent));
   }
@@ -489,6 +507,89 @@ function useColor(next: string) {
   // With something selected the color applies to it; otherwise it is for drawing next.
   if (paintable.length) { board.checkpoint(); board.patch(paintable.map(i => ({ ...i, color: next }))); refresh(); }
   else if (tool === 'move' || tool === 'erase') setTool('pen');
+}
+
+const showStroke = (stroke: StrokeData) => (stroke.nib ? view.wet(stroke) : drawStroke(view.live, stroke));
+
+const inZone = (cells: Cell[], size: number) => (zone ? cellsInside(cells, size, zone) : cells);
+const erase = (at: Point) => { if (!zone || insideRings(zone, at.x, at.y)) board.eraseAt(at, 10 / camera.zoom); };
+
+function setZone(next: Ring[] | null) {
+  zone = next;
+  view.zone(next);
+  $('#zone-off').hidden = !next;
+}
+/** A drag draws the zone; a click takes the closed area it lands in, or drops the zone. */
+async function closeZone(points: [number, number][]) {
+  const spread = (axis: 0 | 1) => Math.max(...points.map(p => p[axis])) - Math.min(...points.map(p => p[axis]));
+  if (Math.max(spread(0), spread(1)) * camera.zoom >= 8) {
+    if (points.length > 2) setZone([points]);
+    return;
+  }
+  const [x, y] = points[0];
+  if (zone) return setZone(null);
+  const found = await areaAt({ x, y }, 0);
+  if (found) setZone(found.rings);
+}
+
+/** The area around a point, bounded by what is on screen (and by the zone). */
+async function areaAt(world: Point, tuck: number) {
+  const target = board;
+  const paper = () => el('canvas', { width: stage.clientWidth, height: stage.clientHeight });
+  const canvas = paper();
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  const items = target.visible();
+  const pictures = new Map<string, ImageBitmap>();
+  for (const i of items) if (i.kind === 'image') {
+    try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* painted as a box */ }
+  }
+  g.setTransform(camera.zoom, 0, 0, camera.zoom, camera.x, camera.y);
+  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => target.isMono(i) });
+  pictures.forEach(p => p.close());
+  let allowed: Uint8ClampedArray | null = null;
+  if (zone) {
+    // Everything outside the zone is walled off, and nothing may spill past it.
+    const inside = paper().getContext('2d', { willReadFrequently: true })!;
+    inside.setTransform(camera.zoom, 0, 0, camera.zoom, camera.x, camera.y);
+    ringsPath(inside, zone);
+    inside.fill('evenodd');
+    allowed = inside.getImageData(0, 0, canvas.width, canvas.height).data;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    const wall = paper().getContext('2d')!;
+    wall.fillStyle = '#01fe02';
+    wall.fillRect(0, 0, canvas.width, canvas.height);
+    wall.globalCompositeOperation = 'destination-out';
+    wall.drawImage(inside.canvas, 0, 0);
+    g.drawImage(wall.canvas, 0, 0);
+    g.restore();
+  }
+  const at = worldToScreen(camera, world);
+  const found = flood(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, at.x, at.y);
+  if (!found) return null;
+  if (found.open) { notice('Esa zona está abierta. Cierra el contorno, o aleja la vista para que se vea entero.'); return null; }
+  const mask = found.empty ? grow(found.mask, canvas.width, canvas.height, tuck) : found.mask;
+  if (allowed) for (let i = 0; i < mask.length; i++) if (allowed[i * 4 + 3] < 128) mask[i] = 0;
+  const rings = ringsOf(mask, canvas.width, canvas.height)
+    .map(ring => ring.map(([x, y]): [number, number] => { const p = screenToWorld(camera, { x, y }); return [p.x, p.y]; }));
+  return rings.length ? { rings, empty: found.empty } : null;
+}
+
+/** The bucket: fills the area around the click. */
+async function pour(world: Point) {
+  const target = board;
+  if (zone && !insideRings(zone, world.x, world.y)) return notice('Fuera de la zona. Pulsa Esc para quitarla.');
+  const under = hit(target.touchable(), world, 0);
+  // A fill clicked again only changes color.
+  if (!zone && under?.kind === 'fill') { target.checkpoint(); target.patch([{ ...under, color }]); return refresh(); }
+  // On empty paper the fill tucks a little under the lines around it.
+  const found = await areaAt(world, 2);
+  const fill = found && toFill(found.rings, color);
+  if (!fill) return;
+  target.addFill(fill, found.empty && !zone);
+  $('#hint').hidden = true;
+  refresh();
 }
 
 /** Reads the color seen at a point of the drawing. */
@@ -587,7 +688,7 @@ const newShape = (shape: ShapeData['shape'], at: Point): ShapeData => ({
 });
 
 function finishShape(data: ShapeData, start: Point) {
-  view.live.clear();
+  view.clearLive();
   const tiny = Math.hypot(data.w, data.h) * camera.zoom < 6;
   if (tiny) {
     if (data.shape === 'line' || data.shape === 'arrow') return;
@@ -1034,6 +1135,7 @@ function redraw() {
     updates: () => updates,
     version: () => version,
     name: () => profile.name,
+    openPage: url => void openPage(url),
     iconStyle: savedIconStyle,
     setIconStyle: style => { saveIconStyle(style); applyIconStyle(style); redraw(); },
   });
@@ -1061,7 +1163,7 @@ function setScreen(next: Screen) {
   closeMenu(menu);
   action = null;
   activePointer = null;
-  view.live.clear();
+  view.clearLive();
   if (typing) label.blur();
   shelfPanel.hidden = !shelfOpen || next !== 'canvas';
   $('#shape-menu').hidden = true;
@@ -1423,12 +1525,16 @@ addEventListener('keydown', e => {
   else if (ctrl && key === 'g') { e.preventDefault(); groupSelection(); }
   else if (ctrl) return;
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
-  else if (e.key === 'Escape') { selected = new Set(); refresh(); }
+  else if (e.key === 'Escape') { if (zone) setZone(null); selected = new Set(); refresh(); }
   else if (key === 'n') { e.preventDefault(); newNote(pointer); }
   else if (key === 'i') startPick();
   else if (key === 'c') showLayers(!layersOpen);
   else if (key === 'v') setTool('move');
   else if (key === 'p') setTool('pen');
+  else if (key === 's' && !ctrl) setTool('soft');
+  else if (key === 'z' && !ctrl) setTool('zone');
+  else if (key === 'k' && !ctrl) setTool('side');
+  else if (key === 'g' && !ctrl) setTool('bucket');
   else if (key === 'e') setTool('erase');
   else if (key === 'b') showShelf(!shelfOpen);
   else if (key === 'h') flip();
@@ -1654,3 +1760,5 @@ async function restore() {
   else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, keepProfile, 'greet');
 }
 void restore().catch(error => notice(`No se pudo leer lo guardado: ${error}`));
+
+$('#zone-off').onclick = () => setZone(null);

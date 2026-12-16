@@ -28,6 +28,6 @@ export function textOf(items: Item[]): string {
     if (i.kind === 'image') return i.source.kind === 'link' ? i.source.url : i.source.name;
     if (i.kind === 'shape') return i.text || SHAPE_NAMES[i.shape];
     if (i.kind === 'card') return i.text || i.title || 'Archivo';
-    return i.kind === 'stroke' ? 'Trazo' : 'Píxeles';
+    return i.kind === 'fill' ? 'Relleno' : i.kind === 'stroke' ? 'Trazo' : 'Píxeles';
   }).join('\n');
 }
