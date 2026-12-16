@@ -600,10 +600,8 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 
 /* ---- Credits ---- */
 .update-row+h3,.update-note+h3{margin-top:30px}
-p.made{padding:0}
-p.made{margin:0 0 12px}
-.credits{padding:0}
-.credits{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+p.made{margin:0 0 12px;padding:0}
+.credits{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;padding:0}
 .credit{height:36px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line)}
 .credit:disabled{opacity:.5;cursor:default}
 
