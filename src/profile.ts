@@ -5,7 +5,7 @@ import { readDoc, writeDoc } from './store';
 
 /** `seen` is the latest welcome this person has been through. */
 export type Profile = { name: string; avatar: Avatar; seen?: number };
-export const WELCOME = 2;
+export const WELCOME = 3;
 
 export const defaultProfile = (): Profile => ({ name: '', avatar: { figure: 'gota' } });
 

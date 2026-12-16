@@ -1,6 +1,7 @@
 /** The greeting, the first-run slides, and the profile form that is the last of them. */
 import { wordmark } from './mark';
 import { el } from './dom';
+import { shoal } from './shoal';
 import { avatarNode, squarePhoto, type Profile } from './profile';
 import { FIGURES } from './room/people';
 
@@ -10,12 +11,6 @@ const SLIDES = [
   { title: 'Ordena por capas', text: 'Agrupa, oculta, bloquea o pasa a monocromo cada capa.', shot: 'capas' },
   { title: 'Preséntate', text: 'Se guarda en tu PC. Puedes cambiarlo cuando quieras.', shot: '' },
 ];
-
-/** Cards that drift in behind the greeting: color, where they end up, how they lean. */
-const CARDS = [
-  ['#5aa9ff', -36, -26, -9], ['#ffd166', 33, -30, 8], ['#ff7ac8', -30, 24, 7],
-  ['#4fd8c4', 37, 17, -6], ['#b18cff', -8, -37, 4], ['#b8f36b', 11, 36, -4],
-] as const;
 
 const button = (textContent: string, run: () => void, className = '') => {
   const b = el('button', { type: 'button', textContent, className });
@@ -63,15 +58,10 @@ export function openWelcome(start: Profile, done: (p: Profile) => void, mode: 'f
   }
 
   function greeting() {
-    const cards = CARDS.map(([color, x, y, lean], n) => {
-      const card = el('i');
-      card.style.cssText = `--c:${color};--x:${x}vw;--y:${y}vh;--lean:${lean}deg;--n:${n}`;
-      return card;
-    });
     const logo = wordmark();
     const hello = mode === 'greet' && start.name ? `Hola, ${start.name}` : 'Bienvenido';
     const enter = button(mode === 'greet' ? 'Entrar' : 'Continuar', () => (mode === 'greet' ? close(start) : go(0)), 'primary');
-    root.replaceChildren(el('div', { className: 'drift', 'aria-hidden': 'true' }, ...cards), logo,
+    root.replaceChildren(shoal(), logo,
       el('div', { className: 'head' }, el('h1', { textContent: hello }), el('p', { textContent: 'tu mesa de referencias' })),
       enter, el('div', { className: 'drag' }));
     enter.focus();
