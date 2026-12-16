@@ -6,9 +6,11 @@ import { GifSource, GifSprite } from 'pixi.js/gif';
 import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { getStroke, getStrokePoints } from 'perfect-freehand';
 import { oneCap, uncross } from './outline';
-import type { Item, PixelData, ShapeData, Source, StrokeData } from './board';
+import type { Item, Layer, PixelData, ShapeData, Source, StrokeData } from './board';
 import { cardLines, PLAY, type CardInfo, type CardItem } from './cards';
 import { gray } from './color';
+import { blendOf, type Blend } from './blend';
+import { blendFilter } from './blend-filter';
 import { paintItem } from './paint';
 import type { Ring } from './fill';
 import { dashes } from './zone';
@@ -138,7 +140,7 @@ const GIF_LIMIT = 25e6;
 
 export async function createRenderer(host: HTMLElement) {
   const app = new Application();
-  await app.init({ resizeTo: host, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: devicePixelRatio });
+  await app.init({ preference: 'webgl', useBackBuffer: true, resizeTo: host, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: devicePixelRatio });
   host.append(app.canvas);
   const world = new Container();
   app.stage.addChild(world);
@@ -168,6 +170,19 @@ export async function createRenderer(host: HTMLElement) {
   world.addChild(fence);
   let wet: Sprite | null = null; // the soft stroke being drawn
   const dry = () => { if (wet) { unpaint(wet); wet = null; } };
+  // Each layer is a group of its own, so that it can mix with the ones under it as a whole.
+  const groups = new Map<string, { node: Container; blend?: Blend }>();
+  let painting: Container = world; // where the stroke being drawn shows: its layer, if that one is blended
+  function group(id: string, blend?: Blend) {
+    let known = groups.get(id);
+    if (!known) { known = { node: new Container() }; groups.set(id, known); world.addChild(known.node); }
+    if (known.blend !== blend) {
+      known.node.filters?.forEach(f => f.destroy());
+      known.node.filters = blend ? [blendFilter(blend)] : [];
+      known.blend = blend;
+    }
+    return known.node;
+  }
 
   return {
     live,
@@ -175,7 +190,7 @@ export async function createRenderer(host: HTMLElement) {
     wet(stroke: StrokeData) {
       dry();
       wet = painted({ kind: 'stroke', id: 'live', ...stroke }, world.scale.x);
-      world.addChild(wet);
+      painting.addChild(wet);
     },
     clearLive() { live.clear(); dry(); },
     setCamera(c: Camera) {
@@ -223,14 +238,18 @@ export async function createRenderer(host: HTMLElement) {
     },
     /** Shows a box for images that could not be loaded. */
     markMissing(source: Source) { missing.add(sourceKey(source)); },
-    sync(items: Item[], selected: Set<string> = new Set(), marquee: Rect | null = null, marks: { highlight?: string; editing?: string } = {}, look?: Look) {
+    sync(items: Item[], selected: Set<string> = new Set(), marquee: Rect | null = null, marks: { highlight?: string; editing?: string; layers?: Layer[]; active?: string } = {}, look?: Look) {
       if (hidden !== (marks.editing ?? null)) {
         for (const id of [hidden, marks.editing]) if (id) drawn.delete(id);
         hidden = marks.editing ?? null;
       }
       const ids = new Set(items.map(i => i.id));
       for (const [id, node] of nodes) if (!ids.has(id)) { drop(node); nodes.delete(id); drawn.delete(id); looks.delete(id); }
-      items.forEach((item, index) => {
+      const layers = marks.layers ?? [{ id: '', name: '' }];
+      const inGroup = layers.map(l => group(l.id, blendOf(l)));
+      const counts = layers.map(() => 0);
+      items.forEach(item => {
+        const at = Math.max(0, layers.findIndex(l => l.id === item.layer)), parent = inGroup[at], index = counts[at]++;
         let node = nodes.get(item.id);
         const info = item.kind === 'card' ? look?.card(item) : undefined;
         const source = item.kind === 'image' ? item.source : item.kind === 'card' && item.card === 'video' ? look?.source(item) : undefined;
@@ -262,7 +281,7 @@ export async function createRenderer(host: HTMLElement) {
           drawn.set(item.id, item);
           looks.set(item.id, signature);
           nodes.set(item.id, node);
-          world.addChild(node);
+          parent.addChild(node);
         }
         if (broken && node instanceof Graphics) node.clear().rect(0, 0, 100, 100).fill('#3a2224').moveTo(30, 30).lineTo(70, 70).moveTo(70, 30).lineTo(30, 70).stroke({ color: '#ff8a7a', width: 3 });
         if (item.kind === 'image') {
@@ -279,8 +298,14 @@ export async function createRenderer(host: HTMLElement) {
           node.position.set(item.x, item.y);
           node.scale.set(item.w / info.w, item.h / info.h);
         }
-        world.setChildIndex(node, index);
+        if (node.parent !== parent) parent.addChild(node);
+        parent.setChildIndex(node, index);
       });
+      const active = layers.find(l => l.id === marks.active);
+      painting = active && blendOf(active) ? inGroup[layers.indexOf(active)] : world;
+      painting.addChild(live);
+      inGroup.forEach((node, n) => world.setChildIndex(node, n));
+      for (const [id, g] of groups) if (!layers.some(l => l.id === id)) { g.node.filters?.forEach(f => f.destroy()); g.node.destroy(); groups.delete(id); }
       const chosen = items.filter(i => selected.has(i.id));
       selection.clear();
       // Lines and handles keep the same size on screen at any zoom.
@@ -314,7 +339,8 @@ export async function createRenderer(host: HTMLElement) {
           .fill({ color: chosenColor, alpha: 0.1 }).stroke({ color: chosenColor, width: px });
       }
       world.setChildIndex(selection, world.children.length - 1);
-      world.setChildIndex(live, world.children.length - 1);
+      if (painting === world) world.setChildIndex(live, world.children.length - 1);
+      world.setChildIndex(fence, world.children.length - 1);
     },
   };
 }

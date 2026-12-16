@@ -1,5 +1,9 @@
 /** What each published version brought, newest first. Add an entry with every release. */
 export const CHANGES: { version: string; date: string; title: string; items: string[] }[] = [
+  { version: '0.1.7', date: '16 dic 2026', title: 'Notas a mano y modos de fusión', items: [
+    'Botón de notas junto a la barra: agrega, borra y arrastra notas al canvas.',
+    'Modos de fusión por capa.',
+  ] },
   { version: '0.1.6', date: '16 dic 2026', title: 'Sombra, profundidad y cubeta', items: [
     'Pincel difuminado, de bordes suaves.',
     'Pincel de profundidad: un borde sólido y el otro difuminado.',

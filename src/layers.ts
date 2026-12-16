@@ -1,4 +1,5 @@
 /** The floating list of layers. Top of the list is top of the drawing. */
+import { BLENDS, blendOf, type Blend } from './blend';
 import type { Board, Layer } from './board';
 import { editName, el } from './dom';
 import { showMenu } from './menu';
@@ -34,6 +35,16 @@ const iconButton = (path: string, label: string, run: (e: MouseEvent) => void, o
   b.onclick = e => { e.stopPropagation(); run(e); };
   return b;
 };
+
+/** The blend mode of the layer being worked on. */
+function blendPicker(board: Board, change: (run: () => void) => void) {
+  const layer = board.layers.find(l => l.id === board.active) ?? board.layers[0];
+  const pick = el('select', { 'aria-label': 'Modo de fusión' }, el('option', { value: '', textContent: 'Normal' }),
+    ...BLENDS.map(b => el('option', { value: b.id, textContent: b.name })));
+  pick.value = blendOf(layer) ?? '';
+  pick.onchange = () => change(() => board.setLayer(layer.id, { blend: (pick.value || undefined) as Blend | undefined }));
+  return el('label', { className: 'blend' }, el('span', { textContent: 'Fusión' }), pick);
+}
 
 export function renderLayers(root: HTMLElement, menu: HTMLElement, act: LayerActions) {
   const board = act.board();
@@ -118,6 +129,7 @@ export function renderLayers(root: HTMLElement, menu: HTMLElement, act: LayerAct
       iconButton(ICON.copy, 'Duplicar capa', () => change(() => board.duplicateLayer(board.active))),
       iconButton(ICON.trash, 'Eliminar capa', () => change(() => board.removeLayer(board.active))),
       el('button', { textContent: '✕', 'aria-label': 'Cerrar capas', onclick: act.close })),
+    blendPicker(board, change),
     list);
   list.scrollTop = scroll;
 }

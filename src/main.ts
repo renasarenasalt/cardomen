@@ -43,7 +43,8 @@ import { createUpdates, type Updates } from './updates';
 import { tauriSource } from './tauri-updates';
 import { hex, inkOn } from './color';
 import { keepColor, renderColors } from './colors-panel';
-import { paintItem, ringsPath } from './paint';
+import { paintAll, ringsPath } from './paint';
+import { renderNotes } from './screens/notes-panel';
 import { palette as paletteOf } from './palette';
 import { contains, corners, resizeFromCorner, rotateHandle, rotationTo } from './transform';
 import { defaultProfile, readProfile, saveProfile, WELCOME, type Profile } from './profile';
@@ -141,7 +142,7 @@ function scheduleSave() {
 const look = { mono: (i: Item) => board.isMono(i), card: (i: CardItem) => cardInfo(i, library), source: (i: CardItem) => cardSource(i, library) };
 function refresh() {
   view.setCamera(camera);
-  view.sync(board.visible(), selected, action?.type === 'marquee' ? action.rect : null, { highlight, editing: typing?.id }, look);
+  view.sync(board.visible(), selected, action?.type === 'marquee' ? action.rect : null, { highlight, editing: typing?.id, layers: board.layers, active: board.active }, look);
   if (typing) placeLabel();
   stage.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
   stage.style.backgroundSize = `${24 * camera.zoom}px ${24 * camera.zoom}px`;
@@ -544,7 +545,7 @@ async function areaAt(world: Point, tuck: number) {
     try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* painted as a box */ }
   }
   g.setTransform(camera.zoom, 0, 0, camera.zoom, camera.x, camera.y);
-  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => target.isMono(i) });
+  paintAll(g, items, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => target.isMono(i) }, i => target.layerOf(i));
   pictures.forEach(p => p.close());
   let allowed: Uint8ClampedArray | null = null;
   if (zone) {
@@ -606,7 +607,7 @@ async function sample(world: Point) {
     try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* painted as a box */ }
   }
   g.translate(0.5 - world.x, 0.5 - world.y);
-  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => board.isMono(i) });
+  paintAll(g, items, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => board.isMono(i) }, i => board.layerOf(i));
   pictures.forEach(p => p.close());
   const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
   const found = hex(r, gr, b);
@@ -801,6 +802,39 @@ function showLayers(on: boolean) {
   drawLayers(true);
 }
 $('#toggle-layers').onclick = () => showLayers(!layersOpen);
+
+// ---- notes at hand ----
+const notesPanel = $('#notes'), notesButton = $('#toggle-notes');
+let notesOpen = false;
+function drawNotes() {
+  if (!notesOpen) return;
+  renderNotes(notesPanel, {
+    notes: () => library.notes,
+    open: id => editNote(id),
+    add: () => newNote(),
+    remove: id => noteActions().remove(id),
+    close: () => showNotes(false),
+  });
+}
+function showNotes(on: boolean) {
+  notesOpen = on;
+  notesPanel.hidden = !on;
+  notesButton.setAttribute('aria-pressed', String(on));
+  drawNotes();
+}
+notesButton.onclick = () => showNotes(!notesOpen);
+/** The round button sits right of the toolbar, or above its end when there is no room. */
+function dockNotes() {
+  const bar = $('#bar'), room = $('#work').clientWidth;
+  if (!room) return;
+  const end = bar.offsetLeft + bar.offsetWidth / 2;
+  const beside = end + 8 + 46 <= room - 2;
+  notesButton.style.left = `${beside ? end + 8 : room - 54}px`;
+  notesButton.style.bottom = beside ? '12px' : `${bar.offsetHeight + 20}px`;
+  notesPanel.style.bottom = `${parseFloat(notesButton.style.bottom) + 54}px`;
+}
+const docking = new ResizeObserver(dockNotes);
+for (const id of ['#bar', '#work']) docking.observe($(id));
 
 /** Turns what a layer holds into a single picture. Notes and players stay as they are. */
 async function flatten(layerId: string) {
@@ -1007,7 +1041,7 @@ const noteActions = () => ({
 });
 function afterLibrary() {
   syncNoteCards(room.shared());
-  if (screen === 'canvas') { refresh(); drawShelf(); } else redraw();
+  if (screen === 'canvas') { refresh(); drawShelf(); drawNotes(); } else redraw();
   scheduleSave();
 }
 
@@ -1168,6 +1202,7 @@ function setScreen(next: Screen) {
   shelfPanel.hidden = !shelfOpen || next !== 'canvas';
   $('#shape-menu').hidden = true;
   for (const [id, name] of [['#work', 'canvas'], ['#home', 'home'], ['#library', 'library'], ['#details', 'details']]) $(id).hidden = name !== next;
+  drawNotes();
   browser.park(next !== 'canvas');
   room?.pointer(null);
   room?.place();
@@ -1349,7 +1384,7 @@ async function exportAs(format: 'jpg' | 'png' | 'pdf') {
   const items = picked.length ? picked : board.visible();
   notice('Exportando…');
   try {
-    const made = await renderItems(items, library, { background: format === 'png' ? undefined : '#000000', mono: i => board.isMono(i) });
+    const made = await renderItems(items, library, { background: format === 'png' ? undefined : '#000000', mono: i => board.isMono(i), layerOf: i => board.layerOf(i) });
     if (!made) return notice('No hay nada que exportar');
     let blob = await toBlob(made.canvas, format === 'png' ? 'image/png' : 'image/jpeg', 0.92);
     if (format === 'pdf') blob = new Blob([pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()), made.canvas.width, made.canvas.height)], { type: 'application/pdf' });
@@ -1525,7 +1560,7 @@ addEventListener('keydown', e => {
   else if (ctrl && key === 'g') { e.preventDefault(); groupSelection(); }
   else if (ctrl) return;
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
-  else if (e.key === 'Escape') { if (zone) setZone(null); selected = new Set(); refresh(); }
+  else if (e.key === 'Escape') { if (notesOpen) showNotes(false); else if (zone) setZone(null); selected = new Set(); refresh(); }
   else if (key === 'n') { e.preventDefault(); newNote(pointer); }
   else if (key === 'i') startPick();
   else if (key === 'c') showLayers(!layersOpen);
@@ -1645,7 +1680,7 @@ function copyPicture(taken: { text: string; items?: Item[]; keys?: string[] }) {
       canvas.getContext('2d')!.drawImage(img, 0, 0);
       return toBlob(canvas, 'image/png');
     });
-    const made = await renderItems(items, library, { pad: 0, mono: i => board.isMono(i) });
+    const made = await renderItems(items, library, { pad: 0, mono: i => board.isMono(i), layerOf: i => board.layerOf(i) });
     if (!made) throw new Error('nada que copiar');
     return toBlob(made.canvas, 'image/png');
   })();

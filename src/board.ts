@@ -1,6 +1,7 @@
 import type { Point } from './camera';
 import type { Activity } from './activity';
 import type { Cell } from './pixels';
+import type { Blend } from './blend';
 import { fillHit, insideRings, type FillData, type Ring } from './fill';
 import { translate } from './select';
 import { reroute, type Shape } from './shapes';
@@ -16,7 +17,7 @@ export type ShapeData = {
 };
 /** A note or a file that is not a picture. `ref` is the note id or the file name. */
 export type CardData = { card: 'note' | 'video' | 'audio' | 'pdf'; ref: string; title: string; text?: string; x: number; y: number; w: number; h: number };
-export type Layer = { id: string; name: string; hidden?: boolean; locked?: boolean; mono?: boolean };
+export type Layer = { id: string; name: string; hidden?: boolean; locked?: boolean; mono?: boolean; blend?: Blend };
 export const BASE_LAYER = 'base';
 /** Cells are grid positions from (x, y), each `cell` wide. */
 export type PixelData = { color: string; x: number; y: number; cell: number; cells: Cell[] };
@@ -295,6 +296,7 @@ export class Board {
     const inside = this.itemsOf(id);
     this.active = id;
     const layer = this.addLayer(`${source.name} copia`);
+    this.layers = this.layers.map(l => (l.id === layer.id ? { ...l, blend: source.blend, mono: source.mono } : l));
     this.commit([...this.items, ...this.copies(inside, 0).map(i => ({ ...i, layer: layer.id }) as Item)]);
     return layer;
   }

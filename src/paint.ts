@@ -2,6 +2,8 @@
 import { getStroke } from 'perfect-freehand';
 import type { Item } from './board';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
+import { blendOf } from './blend';
+import type { Layer } from './board';
 import { gray } from './color';
 import type { FillData, Ring } from './fill';
 import { mapRings } from './zone';
@@ -28,6 +30,25 @@ export function paintFill(g: CanvasRenderingContext2D, f: FillData, color: strin
   g.fillStyle = color;
   ringsPath(g, mapRings(f.rings, (x, y) => [f.x + x * f.w, f.y + y * f.h]));
   g.fill('evenodd');
+}
+
+/** Items in their stacking order, each blended layer mixed in as one sheet. */
+export function paintAll(g: CanvasRenderingContext2D, items: Item[], env: Parameters<typeof paintItem>[2], layerOf: (i: Item) => Layer) {
+  for (let n = 0; n < items.length;) {
+    const layer = layerOf(items[n]), blend = blendOf(layer);
+    if (!blend) { paintItem(g, items[n++], env); continue; }
+    const sheet = document.createElement('canvas');
+    sheet.width = g.canvas.width;
+    sheet.height = g.canvas.height;
+    const s = sheet.getContext('2d')!;
+    s.setTransform(g.getTransform());
+    while (n < items.length && layerOf(items[n]).id === layer.id) paintItem(s, items[n++], env);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = blend;
+    g.drawImage(sheet, 0, 0);
+    g.restore();
+  }
 }
 
 export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintContext) {

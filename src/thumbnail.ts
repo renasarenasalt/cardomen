@@ -3,7 +3,7 @@ import { hotRegion } from './activity';
 import type { Board } from './board';
 import { cardInfo, cardSource } from './cards';
 import { emptyLibrary, type Library } from './library';
-import { paintItem } from './paint';
+import { paintAll } from './paint';
 import { boundsOf, itemsIn, overlap } from './select';
 import { loadImage, loadPoster } from './thumbs';
 
@@ -35,6 +35,6 @@ export async function drawThumbnail(canvas: HTMLCanvasElement, board: Board, lib
   g.translate(canvas.width / 2, canvas.height / 2);
   g.scale(zoom, zoom);
   g.translate(-region.x - region.w / 2, -region.y - region.h / 2);
-  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), still: i => stills.get(i.id) ?? null, mono: i => board.isMono(i) });
+  paintAll(g, items, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), still: i => stills.get(i.id) ?? null, mono: i => board.isMono(i) }, i => board.layerOf(i));
   g.restore();
 }
