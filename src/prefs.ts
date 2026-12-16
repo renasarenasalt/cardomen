@@ -23,7 +23,9 @@ export const saveIconStyle = (style: IconStyle) => write('icono-app', style);
 
 /** The one that is white on dark themes and dark on the light one. */
 export const INK = 'tinta';
-export const DEFAULT_COLORS = ['#b7a4f7', '#f2766a', '#f5883f', INK];
+/** Pantone Yellow C, 485 C and 2935 C, and the ink. */
+export const DEFAULT_COLORS = ['#fedd00', '#da291c', '#0057b8', INK];
+const PASTELS = ['#b7a4f7', '#f2766a', '#f5883f', INK].join(); // what the bar started with before
 export const MAX_COLORS = 10;
 
 const isColor = (c: unknown): c is string => typeof c === 'string' && (c === INK || /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c));
@@ -32,7 +34,7 @@ export function parseColors(text: string | null): string[] {
   try {
     const list: unknown = JSON.parse(text ?? '');
     const good = Array.isArray(list) ? list.filter(isColor).map(c => c.toLowerCase()).slice(0, MAX_COLORS) : [];
-    return good.length ? good : [...DEFAULT_COLORS];
+    return good.length && good.join() !== PASTELS ? good : [...DEFAULT_COLORS];
   } catch { return [...DEFAULT_COLORS]; }
 }
 export const addColor = (list: string[], color: string) =>

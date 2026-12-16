@@ -9,6 +9,10 @@ describe('the colors of the bottom bar', () => {
     expect(parseColors('[1,"red"]')).toEqual(DEFAULT_COLORS);
     expect(parseColors(JSON.stringify(['#AABBCC', INK]))).toEqual(['#aabbcc', INK]);
   });
+  it('starts in solid yellow, red and blue, also for who had kept the old pastels', () => {
+    expect(DEFAULT_COLORS).toEqual(['#fedd00', '#da291c', '#0057b8', INK]);
+    expect(parseColors(JSON.stringify(['#b7a4f7', '#f2766a', '#f5883f', INK]))).toEqual(DEFAULT_COLORS);
+  });
   it('adds once, up to a limit', () => {
     expect(addColor(['#000000'], '#FFFFFF')).toEqual(['#000000', '#ffffff']);
     expect(addColor(['#000000'], '#000000')).toEqual(['#000000']);

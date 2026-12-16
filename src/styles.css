@@ -232,7 +232,7 @@ button.primary:hover{background:var(--text);filter:brightness(.92)}
 
 #bar #open-colors{width:28px}
 #open-colors svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke-width:3.6;stroke-linecap:butt}
-#open-colors svg circle{fill:var(--c,#b7a4f7);stroke:none}
+#open-colors svg circle{fill:var(--c,#fedd00);stroke:none}
 #colors{position:absolute;right:14px;top:56px;width:288px;max-height:calc(100% - 132px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:0 16px 16px;background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(34px) saturate(1.5);border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:18px;box-shadow:0 24px 60px #000a,inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent)}
 #colors[hidden]{display:none}
 #colors>*{flex:none}
@@ -591,7 +591,9 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 
 /* ---- Brush size ---- */
 #bar .brush{flex:none;display:flex;align-items:center;gap:8px;padding:0 4px}
-#size-dot{flex:none;display:grid;place-items:center;width:22px;height:22px}
-#size-dot::after{content:"";width:var(--d,8px);height:var(--d,8px);border-radius:50%;background:var(--text)}
-#size{width:104px;height:20px;margin:0;accent-color:var(--text);cursor:pointer}
+#bar .brush svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--text);stroke-linecap:round}
+/* A thin track and a small knob, drawn here so every system shows the same. */
+#size{width:104px;height:20px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:none;border:0;cursor:pointer}
+#size::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--text) var(--fill,11%),color-mix(in srgb,var(--text) 20%,transparent) var(--fill,11%))}
+#size::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border:0;border-radius:50%;background:var(--text)}
 #size-value{width:2ch;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}

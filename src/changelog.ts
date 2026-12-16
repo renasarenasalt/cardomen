@@ -1,5 +1,9 @@
 /** What each published version brought, newest first. Add an entry with every release. */
 export const CHANGES: { version: string; date: string; title: string; items: string[] }[] = [
+  { version: '0.1.5', date: '16 dic 2026', title: 'Colores fuertes', items: [
+    'La barra empieza con amarillo, rojo y azul sólidos.',
+    'El deslizador del pincel se ve limpio, sin el círculo encima.',
+  ] },
   { version: '0.1.4', date: '16 dic 2026', title: 'Inicio propio y más a tu gusto', items: [
     'Inicio es una entrada aparte, con la portada de bienvenida y lo reciente.',
     'La barra lateral se puede plegar y dejar solo los iconos.',

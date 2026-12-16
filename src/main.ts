@@ -1,4 +1,4 @@
-import { cellFor, clampSize, outlineFor, savedSize, saveSize } from './brush';
+import { cellFor, clampSize, MAX_SIZE, MIN_SIZE, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
 import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
@@ -66,7 +66,7 @@ let tool: Tool = 'pen';
 const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'text'];
 let highlight: string | undefined; // what an arrow end would stick to
 let typing: { id?: string; data?: ShapeData } | null = null;
-let color = '#b7a4f7';
+let color = barColors().find(c => c !== INK) ?? '#fedd00';
 let size = savedSize();
 let space = false;
 let selected = new Set<string>();
@@ -1606,7 +1606,7 @@ const sizeSlider = $<HTMLInputElement>('#size');
 function showSize() {
   sizeSlider.value = String(size);
   $('#size-value').textContent = String(size);
-  $<HTMLElement>('#size-dot').style.setProperty('--d', `${Math.min(22, Math.max(3, size))}px`);
+  sizeSlider.style.setProperty('--fill', `${((size - MIN_SIZE) / (MAX_SIZE - MIN_SIZE)) * 100}%`);
 }
 sizeSlider.oninput = () => { size = clampSize(Number(sizeSlider.value)); saveSize(size); showSize(); };
 // Let go of the focus, so the arrows and shortcuts go back to the canvas.
