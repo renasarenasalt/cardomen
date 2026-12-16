@@ -4,14 +4,14 @@ Tu mesa de referencias: un canvas sin limites para juntar imagenes, dibujar enci
 
 ![Pantalla de bienvenida de Cardomen](docs/bienvenida.png)
 
-> En desarrollo. La primera version instalable aparecera en [Releases](../../releases).
+> En desarrollo. Descarga el instalador (`setup.exe`) de la ultima version en [Releases](../../releases/latest).
 
 ## Instalar (Windows)
 Descarga el `setup.exe` de la [ultima version](../../releases/latest) y abrelo. Se instala solo para tu usuario, sin permisos de administrador.
 
 Windows puede avisar que el editor es desconocido, porque el instalador no tiene certificado de firma de codigo: "Mas informacion" y "Ejecutar de todas formas".
 
-**Desinstalar:** Configuracion > Aplicaciones > Aplicaciones instaladas > Cardomen > Desinstalar. Tus canvas e imagenes se quedan en `Imagenes\App de referencias\`.
+**Desinstalar:** Configuracion > Aplicaciones > Aplicaciones instaladas > Cardomen > Desinstalar. Tus canvas e imagenes se quedan en `Imagenes\Cardomen\`.
 
 ## Actualizaciones
 La app busca versiones nuevas al abrirse. En **Ajustes** puedes elegir que se descarguen solas, o buscarlas a mano. Cada actualizacion va firmada y se instala cuando pulsas "Reiniciar".

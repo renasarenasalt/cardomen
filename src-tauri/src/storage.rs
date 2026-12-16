@@ -51,9 +51,55 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::rename(&part, path)
 }
 
+/// The library was once called "App de referencias". It is renamed, never copied
+/// or deleted; if that is not possible the old folder keeps being used.
+pub fn library_dir(pictures: &Path) -> PathBuf {
+    let (now, before) = (pictures.join("Cardomen"), pictures.join("App de referencias"));
+    if !before.exists() || now.join("canvases").exists() || fs::rename(&before, &now).is_ok() {
+        now
+    } else {
+        before
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pictures(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cardomen-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_old_library_is_renamed_with_everything_in_it() {
+        let dir = pictures("rename");
+        fs::create_dir_all(dir.join("App de referencias/canvases")).unwrap();
+        fs::write(dir.join("App de referencias/canvases/a.json"), "{}").unwrap();
+        assert_eq!(library_dir(&dir), dir.join("Cardomen"));
+        assert_eq!(fs::read_to_string(dir.join("Cardomen/canvases/a.json")).unwrap(), "{}");
+        assert!(!dir.join("App de referencias").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_that_is_in_the_way_does_not_hide_the_library() {
+        let dir = pictures("taken");
+        fs::create_dir_all(dir.join("App de referencias/canvases")).unwrap();
+        fs::create_dir_all(dir.join("Cardomen")).unwrap();
+        fs::write(dir.join("Cardomen/foto.png"), "x").unwrap();
+        assert_eq!(library_dir(&dir), dir.join("App de referencias"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_new_install_uses_the_new_name() {
+        let dir = pictures("fresh");
+        assert_eq!(library_dir(&dir), dir.join("Cardomen"));
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn detects_images_by_content() {

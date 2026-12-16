@@ -198,7 +198,7 @@ export async function createRenderer(host: HTMLElement) {
             node = gif ? new GifSprite({ source: gif }) : new Sprite(texture);
           }
           else node = new Graphics().rect(0, 0, 100, 100).fill('#2a2d32');
-          if (mono && item.kind === 'image') node.filters = [monochrome];
+          if (mono && (item.kind === 'image' || (item.kind === 'card' && texture))) node.filters = [monochrome];
           drawn.set(item.id, item);
           looks.set(item.id, signature);
           nodes.set(item.id, node);

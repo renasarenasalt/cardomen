@@ -11,10 +11,11 @@ use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 use tauri::{ipc, AppHandle, Manager};
 
-const FOLDER: &str = "App de referencias";
-
 fn library(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().picture_dir().map_err(|e| e.to_string())?.join(FOLDER))
+    // Decided once, so two commands cannot race over the rename.
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let pictures = app.path().picture_dir().map_err(|e| e.to_string())?;
+    Ok(DIR.get_or_init(|| storage::library_dir(&pictures)).clone())
 }
 
 fn doc_file(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
