@@ -1,3 +1,4 @@
+import { cellFor, clampSize, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
 import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
@@ -66,7 +67,7 @@ const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'text'];
 let highlight: string | undefined; // what an arrow end would stick to
 let typing: { id?: string; data?: ShapeData } | null = null;
 let color = '#b7a4f7';
-let size = 8;
+let size = savedSize();
 let space = false;
 let selected = new Set<string>();
 let pointer: Point = { x: 300, y: 300 };
@@ -275,7 +276,7 @@ stage.addEventListener('pointerdown', e => {
     drawStroke(view.live, action.stroke);
     $('#hint').hidden = true;
   } else if (current === 'pixel') {
-    const cell = ({ 3: 4, 8: 8, 18: 16 } as Record<number, number>)[size] ?? 8;
+    const cell = cellFor(size);
     const at: Cell = [Math.floor(world.x / cell), Math.floor(world.y / cell)];
     const cells = stamp(at, brushCells(e.pointerType === 'pen', e.pressure));
     action = { type: 'paint', data: { color, x: 0, y: 0, cell, cells }, last: at, seen: new Set(cells.map(String)) };
@@ -582,7 +583,7 @@ async function cutBackground() {
 // ---- shapes and text ----
 const newShape = (shape: ShapeData['shape'], at: Point): ShapeData => ({
   shape, x: at.x, y: at.y, w: 0, h: 0, color, font: 18 / camera.zoom,
-  size: (({ 3: 2, 8: 3, 18: 7 } as Record<number, number>)[size] ?? 3) / camera.zoom,
+  size: outlineFor(size) / camera.zoom,
 });
 
 function finishShape(data: ShapeData, start: Point) {
@@ -1601,7 +1602,16 @@ addEventListener('paste', e => {
 all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool as Tool)));
 $('#shapes').onclick = () => { $('#shape-menu').hidden = !$('#shape-menu').hidden; };
 addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#shape-menu, #shapes')) $('#shape-menu').hidden = true; }, true);
-all('[data-size]').forEach(b => (b.onclick = () => { size = Number(b.dataset.size); all('[data-size]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); }));
+const sizeSlider = $<HTMLInputElement>('#size');
+function showSize() {
+  sizeSlider.value = String(size);
+  $('#size-value').textContent = String(size);
+  $<HTMLElement>('#size-dot').style.setProperty('--d', `${Math.min(22, Math.max(3, size))}px`);
+}
+sizeSlider.oninput = () => { size = clampSize(Number(sizeSlider.value)); saveSize(size); showSize(); };
+// Let go of the focus, so the arrows and shortcuts go back to the canvas.
+sizeSlider.onpointerup = () => sizeSlider.blur();
+showSize();
 $('#undo').onclick = undo;
 $('#redo').onclick = redo;
 $('#zoom').onclick = resetZoom;

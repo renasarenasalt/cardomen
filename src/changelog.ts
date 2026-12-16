@@ -7,6 +7,7 @@ export const CHANGES: { version: string; date: string; title: string; items: str
     'Puedes poner todos los iconos de un solo color.',
     'El icono de la app puede ser de color, blanco o animado.',
     'Los colores de la barra de abajo se pueden agregar, cambiar y quitar.',
+    'El tamaño del pincel es un deslizador, del 1 al 64.',
   ] },
   { version: '0.1.3', date: '16 dic 2026', title: 'Grafito, portada y videos', items: [
     'Tema Grafito, con grises neutros.',

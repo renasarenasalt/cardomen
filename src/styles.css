@@ -58,12 +58,10 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #bar button{border:1.5px solid transparent}
 #bar button[aria-pressed=true][data-tool]{border-color:var(--sel)}
 #bar i{flex:none;width:1px;height:20px;background:color-mix(in srgb,var(--text) 15%,transparent);margin:0 4px}
-#bar .dot,#bar .size{width:28px}
-#bar .dot::after,#bar .size::after{content:"";display:block;margin:auto;border-radius:50%}
+#bar .dot{width:28px}
+#bar .dot::after{content:"";display:block;margin:auto;border-radius:50%}
 #bar .dot::after{width:18px;height:18px;background:var(--c)}
 #bar .dot[aria-pressed=true]::after{box-shadow:0 0 0 2px var(--text)}
-#bar .size::after{width:var(--d);height:var(--d);background:var(--text)}
-#bar .size[aria-pressed=true]{border-color:var(--sel)}
 #status{position:absolute;right:8px;top:8px;display:flex;align-items:center;gap:8px;color:var(--muted)}
 #zoom{height:28px;padding:0 10px;background:var(--panel);color:var(--muted)}
 #notice{position:absolute;top:10px;left:50%;transform:translateX(-50%);margin:0;max-width:80%;padding:8px 12px;background:var(--float);border:1px solid var(--line);border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -590,3 +588,10 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 #bar .dot.editing::after{box-shadow:0 0 0 2px var(--text),0 0 0 4px var(--accent)}
 #bar .add-dot{width:24px;color:var(--muted);font-size:17px}
 .things.board>section:first-child{border-top:0;padding-top:0}
+
+/* ---- Brush size ---- */
+#bar .brush{flex:none;display:flex;align-items:center;gap:8px;padding:0 4px}
+#size-dot{flex:none;display:grid;place-items:center;width:22px;height:22px}
+#size-dot::after{content:"";width:var(--d,8px);height:var(--d,8px);border-radius:50%;background:var(--text)}
+#size{width:104px;height:20px;margin:0;accent-color:var(--text);cursor:pointer}
+#size-value{width:2ch;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
