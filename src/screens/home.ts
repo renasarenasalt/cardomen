@@ -381,7 +381,8 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   if (!listed.length) list.append(el('p', { className: 'muted', textContent: 'Nada por aqui. Arrastra o pega archivos, o crea una nota.' }));
   list.onclick = e => { if (e.target === list) { state.picked.clear(); paint(); } };
   list.oncontextmenu = e => {
-    if ((e.target as Element).closest('.thing')) return;
+    // Things and folders bring their own menu.
+    if ((e.target as Element).closest('.thing, .folder')) return;
     e.preventDefault();
     showMenu(menu, e.clientX, e.clientY, [
       { label: 'Canvas nuevo', keys: 'Ctrl+T', run: act.newCanvas },
