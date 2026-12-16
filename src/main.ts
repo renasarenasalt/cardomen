@@ -1,0 +1,1578 @@
+import './styles.css';
+import '@fontsource/outfit/latin-800.css';
+import { getVersion } from '@tauri-apps/api/app';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { addActivity } from './activity';
+import { Board, type CardData, type Item, type PixelData, type ShapeData, type Source, type StrokeData } from './board';
+import { CARD_SIZE, cardInfo, type CardItem } from './cards';
+import { renderItems, toBlob } from './export';
+import { copies, textOf } from './clipboard';
+import { accepts, isPicture, kindOf } from './media';
+import { closeModal, openList, openNote, openPlayer } from './modal';
+import { pdfFromJpeg } from './pdf';
+import { DRAG_TYPE, allThings, canvasIds, removeThings, type Thing } from './things';
+import { FONT } from './draw-shapes';
+import { brushCells, linePixels, stamp, type Cell } from './pixels';
+import { renderShelf } from './screens/shelf';
+import { renderLayers } from './layers';
+import { bindableAt, isLine, makeBox, release, reroute, snap45, type Shape } from './shapes';
+import { setupBrowser, type Capture } from './browser';
+import { panBy, screenToWorld, zoomAt, type Camera, type Point } from './camera';
+import { masonry } from './layout';
+import { el, editName } from './dom';
+import { addEntry, emptyLibrary, entryKey, removeNote, savePalette, saveNote, upgrade, type Entry, type Library, type Note } from './library';
+import { closeMenu, showMenu, type Command } from './menu';
+import { createRenderer, drawPixels, drawShape, drawStroke, setSelectionColor } from './render';
+import { renderDetails, step, type DetailsState } from './screens/details';
+import { dropTarget, homeState, renderHome } from './screens/home';
+import { applyTheme, savedTheme, THEMES } from './theme';
+import { libraryState, renderLibrary } from './screens/library';
+import { draggedCapture } from './drop';
+import { setupSearch } from './searchbox';
+import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './select';
+import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
+import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc } from './store';
+import { fullUrl, withOriginal } from './thumbs';
+import { removeBackground } from './background';
+import { createUpdates, type Updates } from './updates';
+import { tauriSource } from './tauri-updates';
+import { hex, inkOn } from './color';
+import { keepColor, renderColors } from './colors-panel';
+import { paintItem } from './paint';
+import { palette as paletteOf } from './palette';
+import { contains, corners, resizeFromCorner, rotateHandle, rotationTo } from './transform';
+import { defaultProfile, readProfile, saveProfile, WELCOME, type Profile } from './profile';
+import { openWelcome } from './welcome';
+import { setupRoom } from './room/ui';
+
+type ImageItem = Extract<Item, { kind: 'image' }>;
+type BoxItem = ImageItem | Shape | CardItem;
+const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
+const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
+const stage = $('#stage');
+if (desktop) document.body.classList.add('desktop');
+const view = await createRenderer(stage);
+
+let session: Session = newSession();
+let library: Library = emptyLibrary();
+const boards = new Map<string, Board>();
+let board = new Board();
+let camera: Camera = { x: 0, y: 0, zoom: 1 };
+type Tool = 'move' | 'pen' | 'pixel' | 'erase' | 'pick' | ShapeData['shape'];
+let tool: Tool = 'pen';
+const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'text'];
+let highlight: string | undefined; // what an arrow end would stick to
+let typing: { id?: string; data?: ShapeData } | null = null;
+let color = '#b7a4f7';
+let size = 8;
+let space = false;
+let selected = new Set<string>();
+let pointer: Point = { x: 300, y: 300 };
+type Screen = 'canvas' | 'home' | 'library' | 'details';
+let screen: Screen = 'canvas';
+let actionStart = 0;
+type Action =
+  | { type: 'draw'; stroke: StrokeData }
+  | { type: 'pan'; last: Point }
+  | { type: 'move'; from: Item[]; start: Point; started: boolean }
+  | { type: 'scale'; from: Item[]; anchor: Point; reach: number; started: boolean }
+  | { type: 'marquee'; rect: Rect; keep: string[] }
+  | { type: 'resize'; from: BoxItem; corner: number; started: boolean }
+  | { type: 'end'; from: Shape; which: 0 | 1; started: boolean }
+  | { type: 'paint'; data: PixelData; last: Cell; seen: Set<string> }
+  | { type: 'shape'; data: ShapeData; start: Point }
+  | { type: 'write'; data?: ShapeData; id?: string }
+  | { type: 'rotate'; from: ImageItem; started: boolean }
+  | { type: 'erase' };
+let action: Action | null = null;
+let activePointer: number | null = null;
+
+function notice(text: string, action?: { label: string; run: () => void }, stays = false) {
+  const box = $('#notice');
+  box.textContent = text;
+  if (action) {
+    const button = el('button', { textContent: action.label });
+    button.onclick = () => { box.hidden = true; action.run(); };
+    box.append(button);
+  }
+  box.hidden = !text;
+  const shown = box.textContent;
+  if (text && !stays) setTimeout(() => { if (box.textContent === shown) box.hidden = true; }, action ? 12000 : 6000);
+}
+
+// ---- saving ----
+const written = new Map<string, string>(); // document name -> last text on disk
+let saveTimer: number | undefined;
+
+async function flush() {
+  clearTimeout(saveTimer);
+  const docs: [string, string][] = [...boards].map(([id, b]) => [id, b.serialize()]);
+  for (const [id, text] of docs) {
+    const before = written.get(id);
+    if (before === text || (before === undefined && !boards.get(id)!.items.length)) continue;
+    const tab = [...session.tabs, ...session.closed].find(t => t.id === id);
+    if (tab) tab.updated = Date.now();
+  }
+  docs.push(['sesion', JSON.stringify(session)], ['biblioteca', JSON.stringify(library)]);
+  let saved = true;
+  for (const [name, text] of docs) {
+    if (written.get(name) === text) continue;
+    try { await writeDoc(name, text); written.set(name, text); }
+    catch (error) { saved = false; notice(`No se pudo guardar: ${error}`); }
+  }
+  return saved;
+}
+let ready = false;
+function scheduleSave() {
+  if (!ready) return;
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => void flush(), 400);
+}
+
+// ---- drawing the screen ----
+const look = { mono: (i: Item) => board.isMono(i), card: (i: CardItem) => cardInfo(i, library) };
+function refresh() {
+  view.setCamera(camera);
+  view.sync(board.visible(), selected, action?.type === 'marquee' ? action.rect : null, { highlight, editing: typing?.id }, look);
+  if (typing) placeLabel();
+  stage.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
+  stage.style.backgroundSize = `${24 * camera.zoom}px ${24 * camera.zoom}px`;
+  $('#zoom').textContent = `${Math.round(camera.zoom * 100)}%`;
+  $('#hint').hidden = board.items.length > 0;
+  const tab = session.tabs.find(t => t.id === session.active);
+  if (tab) tab.camera = camera;
+  // The list only changes when the drawing does, not while the view moves.
+  if (!action) drawLayers();
+  room?.place();
+  scheduleSave();
+}
+
+function loadTextures(b: Board) {
+  for (const item of b.items) {
+    if (item.kind !== 'image') continue;
+    view.load(item.source).catch(() => view.markMissing(item.source)).finally(refresh);
+  }
+}
+
+async function openBoard(id: string): Promise<Board> {
+  const known = boards.get(id);
+  if (known) return known;
+  const next = new Board();
+  const text = await readDoc(id);
+  if (text) {
+    try { next.load(text); written.set(id, next.serialize()); }
+    catch { notice(`Ese canvas estaba danado. Quedo aparte en: ${await setAside(id)}`); }
+  }
+  // Two quick switches can race: keep whichever board arrived first.
+  if (!boards.has(id)) boards.set(id, next);
+  return boards.get(id)!;
+}
+
+async function showTab() {
+  const id = session.active;
+  drawTabs();
+  const next = await openBoard(id);
+  if (id !== session.active) return;
+  action = null;
+  activePointer = null;
+  view.live.clear();
+  board = next;
+  selected = new Set();
+  camera = session.tabs.find(t => t.id === id)?.camera ?? { x: 0, y: 0, zoom: 1 };
+  loadTextures(board);
+  refresh();
+}
+
+function setSession(next: Session) {
+  const changed = next.active !== session.active;
+  session = next;
+  if (changed) void showTab();
+  else { drawTabs(); scheduleSave(); }
+}
+/** Switches to a canvas, leaving whatever screen is showing. */
+function goCanvas(next: Session) {
+  setSession(next);
+  setScreen('canvas');
+}
+
+let springTab: number | undefined;
+function drawTabs() {
+  $('#tabs').replaceChildren(...session.tabs.map(tab => {
+    const name = el('span', { className: 'name', textContent: tab.name, title: 'Doble clic para renombrar' });
+    const close = el('button', { textContent: '✕', 'aria-label': `Cerrar ${tab.name}` });
+    close.onclick = e => { e.stopPropagation(); setSession(closeTab(session, tab.id)); redraw(); };
+    const node = el('div', { className: 'tab', role: 'tab', 'aria-selected': tab.id === session.active && screen === 'canvas' }, name, close);
+    node.onclick = () => { if (tab.id !== session.active || screen !== 'canvas') goCanvas({ ...session, active: tab.id }); };
+    dropTarget(node, keys => void sendThings(keys, tab.id));
+    node.addEventListener('dragenter', e => {
+      if (!e.dataTransfer?.types.includes(DRAG_TYPE) || node.contains(e.relatedTarget as Node | null)) return;
+      clearTimeout(springTab);
+      springTab = window.setTimeout(() => goCanvas({ ...session, active: tab.id }), 600);
+    });
+    node.addEventListener('dragleave', e => { if (!node.contains(e.relatedTarget as Node | null)) clearTimeout(springTab); });
+    node.addEventListener('drop', () => clearTimeout(springTab));
+    node.onauxclick = e => { if (e.button === 1) { setSession(closeTab(session, tab.id)); redraw(); } };
+    name.ondblclick = () => editName(name, tab.name, value => { setSession(value === null ? session : renameTab(session, tab.id, value)); drawTabs(); redraw(); });
+    return node;
+  }));
+}
+
+// ---- pointer ----
+/** Pointer position relative to the canvas, not the window. */
+function local(e: { clientX: number; clientY: number }): Point {
+  const r = stage.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+const point = (e: PointerEvent): [number, number, number] => {
+  const w = screenToWorld(camera, local(e));
+  return [w.x, w.y, e.pointerType === 'pen' ? e.pressure : 0.5];
+};
+const chosen = () => board.touchable().filter(i => selected.has(i.id));
+const images = () => chosen().filter((i): i is ImageItem => i.kind === 'image');
+
+/** Which handle of the current selection is under a world point. */
+function handleAt(world: Point): Action | null {
+  const items = chosen();
+  if (!items.length) return null;
+  const reach = 11 / camera.zoom;
+  const near = (p: Point) => Math.hypot(p.x - world.x, p.y - world.y) <= reach;
+  const one = items.length === 1 ? items[0] : null;
+  if (one && isLine(one)) {
+    if (near({ x: one.x + one.w, y: one.y + one.h })) return { type: 'end', from: one, which: 1, started: false };
+    return near({ x: one.x, y: one.y }) ? { type: 'end', from: one, which: 0, started: false } : null;
+  }
+  if (one && (one.kind === 'image' || one.kind === 'shape' || one.kind === 'card')) {
+    const img = one;
+    if (img.kind === 'image' && near(rotateHandle(img, 28 / camera.zoom))) return { type: 'rotate', from: img, started: false };
+    const corner = corners(img).findIndex(near);
+    return corner < 0 ? null : { type: 'resize', from: img, corner, started: false };
+  }
+  // Several things: scale them together from the opposite corner.
+  const points = corners(boundsOf(items)!);
+  const corner = points.findIndex(near);
+  if (corner < 0) return null;
+  const anchor = points[(corner + 2) % 4];
+  return { type: 'scale', from: items, anchor, reach: Math.hypot(points[corner].x - anchor.x, points[corner].y - anchor.y), started: false };
+}
+
+stage.addEventListener('pointerdown', e => {
+  closeMenu(menu);
+  (document.activeElement as HTMLElement | null)?.blur();
+  actionStart = performance.now();
+  if (activePointer !== null || e.button === 2) return;
+  activePointer = e.pointerId;
+  stage.setPointerCapture(e.pointerId);
+  const screen = local(e);
+  const world = screenToWorld(camera, screen);
+  // Stylus eraser end reports button 5.
+  const current = e.button === 5 ? 'erase' : tool;
+  if (e.button === 1 || space) action = { type: 'pan', last: screen };
+  else if (e.button !== 0 && e.button !== 5) action = null;
+  else if (current === 'pen') {
+    action = { type: 'draw', stroke: { color, size: size / camera.zoom, pressure: e.pointerType === 'pen', points: [point(e)] } };
+    drawStroke(view.live, action.stroke);
+    $('#hint').hidden = true;
+  } else if (current === 'pixel') {
+    const cell = ({ 3: 4, 8: 8, 18: 16 } as Record<number, number>)[size] ?? 8;
+    const at: Cell = [Math.floor(world.x / cell), Math.floor(world.y / cell)];
+    const cells = stamp(at, brushCells(e.pointerType === 'pen', e.pressure));
+    action = { type: 'paint', data: { color, x: 0, y: 0, cell, cells }, last: at, seen: new Set(cells.map(String)) };
+    drawPixels(view.live, action.data);
+    $('#hint').hidden = true;
+  } else if (current === 'pick') {
+    action = null;
+    void sample(world);
+  } else if (current === 'text') {
+    // The box opens on release, so the click does not steal its focus.
+    const item = hit(board.touchable(), world, 6 / camera.zoom);
+    action = item?.kind === 'shape' ? { type: 'write', id: item.id } : { type: 'write', data: newShape('text', world) };
+  } else if (current !== 'erase' && current !== 'move') {
+    const data = newShape(current, world);
+    if (current === 'arrow') data.from = bindableAt(board.touchable(), world)?.id;
+    action = { type: 'shape', data, start: world };
+    $('#hint').hidden = true;
+  } else if (current === 'erase') {
+    action = { type: 'erase' };
+    board.eraseAt(world, 10 / camera.zoom);
+    refresh();
+  } else {
+    action = handleAt(world);
+    if (action) return;
+    const item = hit(board.touchable(), world, 6 / camera.zoom);
+    if (!item) {
+      // Empty space: draw a box. Shift adds to what is already selected.
+      const keep = e.shiftKey ? [...selected] : [];
+      selected = new Set(keep);
+      action = { type: 'marquee', rect: { x: world.x, y: world.y, w: 0, h: 0 }, keep };
+    } else if (e.shiftKey) {
+      if (!selected.delete(item.id)) selected.add(item.id);
+    } else {
+      if (!selected.has(item.id)) selected = new Set([item.id]);
+      action = { type: 'move', from: release(chosen(), selected), start: world, started: false };
+    }
+    refresh();
+  }
+});
+
+stage.addEventListener('pointerleave', () => room.pointer(null));
+stage.addEventListener('pointermove', e => {
+  pointer = local(e);
+  room.pointer(screenToWorld(camera, pointer));
+  if (e.pointerType === 'pen') $('#pen').textContent = e.pressure > 0 ? `Lapiz ${Math.round(e.pressure * 100)}%` : 'Lapiz detectado';
+  if (!action || e.pointerId !== activePointer) return;
+  if (action.type === 'draw') {
+    for (const c of e.getCoalescedEvents?.() ?? [e]) action.stroke.points.push(point(c));
+    drawStroke(view.live, action.stroke);
+    return;
+  }
+  const world = screenToWorld(camera, pointer);
+  if (action.type === 'write') return;
+  if (action.type === 'paint') {
+    const at: Cell = [Math.floor(world.x / action.data.cell), Math.floor(world.y / action.data.cell)];
+    // Pressing harder with a stylus leaves a wider mark, as with the vector pencil.
+    const width = brushCells(e.pointerType === 'pen', e.pressure);
+    for (const step of linePixels(action.last, at)) for (const c of stamp(step, width)) if (!action.seen.has(String(c))) { action.seen.add(String(c)); action.data.cells.push(c); }
+    action.last = at;
+    drawPixels(view.live, action.data);
+    return;
+  }
+  if (action.type === 'shape') {
+    const { data, start } = action;
+    if (data.shape === 'line' || data.shape === 'arrow') {
+      const end = e.shiftKey ? snap45(start, world) : world;
+      const target = data.shape === 'arrow' ? bindableAt(board.touchable(), end) : undefined;
+      data.to = target && target.id !== data.from ? target.id : undefined;
+      Object.assign(data, { x: start.x, y: start.y, w: end.x - start.x, h: end.y - start.y });
+      highlight = data.to;
+    } else Object.assign(data, makeBox(start, world, e.shiftKey));
+    // Shown as it will end up, stuck to what it touches.
+    const shown = reroute([...board.items, { kind: 'shape', id: 'live', ...data }]);
+    drawShape(view.live, shown[shown.length - 1] as Shape);
+    refresh();
+    return;
+  }
+  if (action.type === 'pan') {
+    camera = panBy(camera, pointer.x - action.last.x, pointer.y - action.last.y);
+    action.last = pointer;
+  } else if (action.type === 'erase') board.eraseAt(world, 10 / camera.zoom);
+  else if (action.type === 'marquee') {
+    action.rect.w = world.x - action.rect.x;
+    action.rect.h = world.y - action.rect.y;
+    selected = new Set([...action.keep, ...itemsIn(board.touchable(), action.rect)]);
+  } else {
+    // A click with a slight wobble is not a change.
+    if (!action.started && action.type === 'move' && Math.hypot(world.x - action.start.x, world.y - action.start.y) * camera.zoom < 3) return;
+    if (!action.started) { board.checkpoint(); action.started = true; }
+    if (action.type === 'move') {
+      const dx = world.x - action.start.x, dy = world.y - action.start.y;
+      board.patch(action.from.map(i => translate(i, dx, dy)));
+    } else if (action.type === 'scale') {
+      const { anchor, reach } = action;
+      const k = Math.max(16 / (reach || 1), Math.hypot(world.x - anchor.x, world.y - anchor.y) / (reach || 1));
+      board.patch(release(action.from, selected).map(i => scaleItem(i, anchor, k)));
+    } else if (action.type === 'end') {
+      const line = action.from, a = { x: line.x, y: line.y }, b = { x: line.x + line.w, y: line.y + line.h };
+      const still = action.which ? a : b;
+      const moved = e.shiftKey ? snap45(still, world) : world;
+      const [start, end] = action.which ? [still, moved] : [moved, still];
+      let target = line.shape === 'arrow' ? bindableAt(board.touchable(), moved)?.id : undefined;
+      if (target === (action.which ? line.from : line.to)) target = undefined;
+      highlight = target;
+      board.update(line.id, { x: start.x, y: start.y, w: end.x - start.x, h: end.y - start.y, [action.which ? 'to' : 'from']: target });
+    } else if (action.type === 'rotate') board.update(action.from.id, { rot: rotationTo(action.from, world, e.shiftKey) });
+    else {
+      // Proportions are kept; Shift stretches freely.
+      const { x, y, w, h } = resizeFromCorner(action.from, action.corner, world, action.from.kind === 'image' ? !e.shiftKey : e.shiftKey);
+      board.update(action.from.id, { x, y, w, h });
+    }
+  }
+  refresh();
+});
+
+function finish(e: PointerEvent) {
+  if (e.pointerId !== activePointer) return;
+  if (action?.type === 'draw') { board.addStroke(action.stroke); view.live.clear(); }
+  if (action?.type === 'paint') { board.addPixels(action.data); view.live.clear(); }
+  if (action?.type === 'shape') finishShape(action.data, action.start);
+  if (action?.type === 'write' && e.type === 'pointerup') { const w = action; setTool('move'); writeLabel(w.id, w.data); }
+  highlight = undefined;
+  // Where the time goes decides what the thumbnail shows. Panning does not count.
+  if (action && action.type !== 'pan' && action.type !== 'marquee' && !(action.type === 'move' && !action.started)) {
+    const spent = Math.min(60000, Math.max(500, performance.now() - actionStart));
+    board.activity = addActivity(board.activity, screenToWorld(camera, local(e)), Math.round(spent));
+  }
+  action = null;
+  activePointer = null;
+  refresh();
+}
+stage.addEventListener('pointerup', finish);
+stage.addEventListener('pointercancel', finish);
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  closeMenu(menu);
+  camera = zoomAt(camera, Math.exp(-e.deltaY * 0.0015), local(e));
+  refresh();
+}, { passive: false });
+
+// ---- color ----
+const colorsPanel = $('#colors');
+let beforePick: Tool = 'pen';
+
+function showColor(next: string) {
+  color = next;
+  $<HTMLElement>('#open-colors').style.setProperty('--c', next);
+}
+function useColor(next: string) {
+  showColor(next);
+  all('[data-color]').forEach(o => o.setAttribute('aria-pressed', String(o.dataset.color === next)));
+  const paintable = chosen().filter(i => i.kind !== 'image' && i.kind !== 'card');
+  // With something selected the color applies to it; otherwise it is for drawing next.
+  if (paintable.length) { board.checkpoint(); board.patch(paintable.map(i => ({ ...i, color: next }))); refresh(); }
+  else if (tool === 'move' || tool === 'erase') setTool('pen');
+}
+
+/** Reads the color seen at a point of the drawing. */
+async function sample(world: Point) {
+  const under = itemsIn(board.visible(), { x: world.x, y: world.y, w: 0, h: 0 });
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, 1, 1);
+  const items = board.visible().filter(i => under.includes(i.id));
+  const pictures = new Map<string, ImageBitmap>();
+  for (const i of items) if (i.kind === 'image') {
+    try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* painted as a box */ }
+  }
+  g.translate(0.5 - world.x, 0.5 - world.y);
+  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => board.isMono(i) });
+  pictures.forEach(p => p.close());
+  const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+  const found = hex(r, gr, b);
+  const kept = keepColor(library, found);
+  library = kept.library;
+  scheduleSave();
+  setTool(beforePick);
+  selected = new Set();
+  useColor(found);
+  drawColors();
+  notice(`${found.toUpperCase()} guardado en ${kept.name}`, { label: 'Copiar', run: () => void navigator.clipboard.writeText(found.toUpperCase()) });
+}
+const startPick = () => { if (tool !== 'pick') beforePick = tool === 'move' || tool === 'erase' ? 'pen' : tool; setTool('pick'); };
+
+function drawColors() {
+  if (colorsPanel.hidden) return;
+  renderColors(colorsPanel, {
+    library: () => library,
+    change: next => { library = next; scheduleSave(); },
+    color: () => color,
+    preview: showColor,
+    use: useColor,
+    close: () => { colorsPanel.hidden = true; },
+    pick: startPick,
+    place: colors => placeSwatches(colors, screenToWorld(camera, middle())),
+  });
+}
+$('#open-colors').onclick = () => { colorsPanel.hidden = !colorsPanel.hidden; drawColors(); };
+
+/** The five main colors of the selected pictures, as squares and as a palette. */
+async function extractColors() {
+  const list = images();
+  if (!list.length) return notice('Selecciona una imagen primero');
+  const target = board;
+  for (const image of list) {
+    try {
+      const colors = await withOriginal(image.source, img => {
+        const small = el('canvas', { width: 96, height: 96 });
+        const g = small.getContext('2d', { willReadFrequently: true })!;
+        g.drawImage(img, 0, 0, 96, 96);
+        return paletteOf(g.getImageData(0, 0, 96, 96).data);
+      });
+      placeSwatches(colors, { x: image.x + image.w / 2, y: image.y + image.h + 64 }, target);
+      const source = image.source;
+      const name = library.entries.find(e => entryKey(e.source) === (source.kind === 'file' ? source.name : source.url))?.title || 'Colores';
+      library = savePalette(library, { id: crypto.randomUUID(), name: name.replace(/\.[a-z0-9]+$/i, ''), colors, folder: library.selected });
+    } catch { notice('No se pudieron leer los colores de esa imagen'); }
+  }
+  scheduleSave();
+}
+
+/** Leaves a cut-out copy beside each selected picture; the originals stay. */
+async function cutBackground() {
+  const list = images();
+  if (!list.length) return notice('Selecciona una imagen primero');
+  const target = board;
+  let made = 0;
+  for (const [n, image] of list.entries()) {
+    const count = list.length > 1 ? ` ${n + 1} de ${list.length}` : '';
+    notice(`Quitando el fondo${count}…`, undefined, true);
+    try {
+      const picture = await readImage(image.source);
+      const { blob, device } = await removeBackground(picture, percent => notice(percent < 100 ? `Descargando el modelo de recorte: ${percent}% (solo la primera vez)` : `Quitando el fondo${count}…`, undefined, true));
+      const source = await keepImage(blob);
+      await view.load(source);
+      target.addImage({ source, x: image.x + image.w + 24, y: image.y, w: image.w, h: image.h });
+      library = addEntry(library, source, 'Sin fondo');
+      made++;
+      notice(device === 'gpu' ? 'Fondo quitado' : 'Fondo quitado (con el procesador)');
+    } catch (error) { notice(`No se pudo quitar el fondo: ${error instanceof Error ? error.message : error}`); }
+  }
+  if (made) { refresh(); scheduleSave(); }
+}
+
+// ---- shapes and text ----
+const newShape = (shape: ShapeData['shape'], at: Point): ShapeData => ({
+  shape, x: at.x, y: at.y, w: 0, h: 0, color, font: 18 / camera.zoom,
+  size: (({ 3: 2, 8: 3, 18: 7 } as Record<number, number>)[size] ?? 3) / camera.zoom,
+});
+
+function finishShape(data: ShapeData, start: Point) {
+  view.live.clear();
+  const tiny = Math.hypot(data.w, data.h) * camera.zoom < 6;
+  if (tiny) {
+    if (data.shape === 'line' || data.shape === 'arrow') return;
+    // A click drops a shape of a comfortable size.
+    Object.assign(data, { x: start.x - 80 / camera.zoom, y: start.y - 45 / camera.zoom, w: 160 / camera.zoom, h: 90 / camera.zoom });
+  }
+  const added = board.addShape(data);
+  setTool('move');
+  selected = new Set([added.id]);
+}
+
+const label = $<HTMLTextAreaElement>('#label');
+const typed = () => (typing?.id ? (board.items.find(i => i.id === typing!.id) as Shape | undefined) : typing?.data);
+
+/** Size of the box that holds a free text. */
+function measure(text: string, font: number) {
+  const g = document.createElement('canvas').getContext('2d')!;
+  g.font = `${font}px ${FONT}`;
+  const lines = text.split('\n');
+  return { w: Math.max(...lines.map(l => g.measureText(l).width)) + 12, h: lines.length * font * 1.25 + 4 };
+}
+
+function placeLabel() {
+  const s = typed();
+  if (!s) return;
+  const font = s.font * camera.zoom;
+  const box = measure(label.value || ' ', font);
+  label.style.left = `${camera.x + (s.x + s.w / 2) * camera.zoom}px`;
+  label.style.top = `${camera.y + (s.y + s.h / 2) * camera.zoom}px`;
+  label.style.width = `${Math.max(box.w, 40)}px`;
+  label.style.height = `${box.h}px`;
+  label.style.font = `${font}px/1.25 ${FONT}`;
+  label.style.color = s.color;
+}
+
+/** Opens the text box on a shape, or for a new free text. */
+function writeLabel(id?: string, data?: ShapeData) {
+  typing = { id, data };
+  label.value = typed()?.text ?? '';
+  label.hidden = false;
+  refresh();
+  label.focus();
+  label.select();
+}
+
+function commitLabel() {
+  if (!typing) return;
+  const { id, data } = typing, s = typed();
+  typing = null;
+  label.hidden = true;
+  const text = label.value.trimEnd().slice(0, 2000);
+  if (s) {
+    // A free text grows around its middle to fit what it says.
+    const fit = (from: ShapeData) => {
+      if (from.shape !== 'text') return {};
+      const box = measure(text, from.font);
+      return { x: from.w ? from.x + from.w / 2 - box.w / 2 : from.x - box.w / 2, y: from.h ? from.y + from.h / 2 - box.h / 2 : from.y - box.h / 2, ...box };
+    };
+    if (data) { if (text.trim()) board.addShape({ ...data, ...fit(data), text }); }
+    else if (!text.trim() && s.shape === 'text') board.remove(id!);
+    else if (text !== (s.text ?? '')) { board.checkpoint(); board.update(id!, { text: text || undefined, ...fit(s) }); }
+  }
+  refresh();
+}
+label.onblur = commitLabel;
+label.oninput = placeLabel;
+label.onkeydown = e => {
+  e.stopPropagation();
+  // Enter finishes; Shift+Enter starts another line.
+  if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); label.blur(); }
+};
+stage.addEventListener('dblclick', e => {
+  if (tool !== 'move') return;
+  const at = screenToWorld(camera, local(e));
+  const item = hit(board.touchable(), at, 6 / camera.zoom);
+  if (item?.kind === 'shape') writeLabel(item.id);
+  else if (item?.kind === 'card') openCard(item);
+  else if (!item) writeLabel(undefined, newShape('text', at));
+});
+
+// ---- layers ----
+const layersPanel = $('#layers');
+let layersOpen = false, layersDrawn = '';
+function drawLayers(force = false) {
+  if (!layersOpen) return;
+  const signature = JSON.stringify([session.active, board.layers, board.active, board.layers.map(l => board.itemsOf(l.id).length), [...selected]]);
+  if (!force && signature === layersDrawn) return;
+  layersDrawn = signature;
+  renderLayers(layersPanel, menu, {
+    board: () => board,
+    changed: () => { selected = new Set(chosen().map(i => i.id)); loadTextures(board); refresh(); },
+    select: layerId => {
+      // While moving things, picking a layer takes all of it, so it moves as one group.
+      if (tool === 'move') selected = new Set(board.touchable().filter(i => board.layerOf(i).id === layerId).map(i => i.id));
+      refresh();
+    },
+    selection: () => [...selected],
+    flatten: layerId => void flatten(layerId),
+    drop: (keys, layerId) => {
+      board.active = layerId;
+      allThings(library, session).filter(t => keys.includes(t.key) && !t.tab).forEach((thing, n) => placeThing(thing, middle(), n * 32));
+    },
+    close: () => showLayers(false),
+  });
+}
+function showLayers(on: boolean) {
+  layersOpen = on;
+  layersPanel.hidden = !on;
+  $('#toggle-layers').setAttribute('aria-pressed', String(on));
+  drawLayers(true);
+}
+$('#toggle-layers').onclick = () => showLayers(!layersOpen);
+
+/** Turns what a layer holds into a single picture. Notes and players stay as they are. */
+async function flatten(layerId: string) {
+  const target = board;
+  const layer = target.layers.find(l => l.id === layerId);
+  if (!layer) return;
+  const items = target.itemsOf(layerId).filter(i => i.kind !== 'card');
+  if (!items.length) return notice('No hay nada que aplanar en esta capa');
+  try {
+    const made = await renderItems(items, library, { pad: 0, mono: () => !!layer.mono });
+    if (!made) return;
+    const source = await keepImage(await toBlob(made.canvas, 'image/png'));
+    await view.load(source);
+    const { x, y, w, h } = made.region;
+    target.replace(items.map(i => i.id), { source, x, y, w, h }, layerId);
+    selected = new Set();
+    refresh();
+    notice('Capa aplanada', { label: 'Deshacer', run: undo });
+  } catch (error) { notice(`No se pudo aplanar: ${error}`); }
+}
+const groupSelection = () => { if (selected.size && !action) { board.group([...selected]); refresh(); } };
+
+// ---- the library beside the canvas ----
+const shelfPanel = $('#shelf');
+let shelfOpen = false;
+try { shelfOpen = localStorage.getItem('panel-biblioteca') === 'si'; } catch { /* storage unavailable */ }
+
+function drawShelf() {
+  if (!shelfOpen || screen !== 'canvas') return;
+  renderShelf(shelfPanel, {
+    library: () => library,
+    select: folder => { library = { ...library, selected: folder }; drawShelf(); scheduleSave(); },
+    send: entry => void sendToCanvas([entry]),
+    close: () => showShelf(false),
+    openNote: id => editNote(id),
+    newNote: () => newNote(),
+  });
+}
+
+function showShelf(on: boolean) {
+  shelfOpen = on;
+  try { localStorage.setItem('panel-biblioteca', on ? 'si' : 'no'); } catch { /* storage unavailable */ }
+  shelfPanel.hidden = !on || screen !== 'canvas';
+  $('#toggle-shelf').setAttribute('aria-pressed', String(on));
+  drawShelf();
+  // The canvas and the page view change size.
+  dispatchEvent(new Event('resize'));
+  requestAnimationFrame(refresh);
+}
+$('#toggle-shelf').onclick = () => showShelf(!shelfOpen);
+
+// ---- adding images ----
+function file(source: Source, title?: string, folder?: string) {
+  library = addEntry(library, source, title, folder);
+}
+
+/** Files a pasted or dropped file without putting it on a canvas. */
+async function addToFolder(files: File[], folder: string) {
+  for (const f of files.filter(accepts)) {
+    try { file(await keepImage(f), f.name, folder); }
+    catch (error) { notice(`No se pudo agregar ${f.name}: ${error}`); }
+  }
+  redraw();
+  drawShelf();
+  scheduleSave();
+}
+
+/** Places an image centred on a canvas point, at most 480 wide or tall. */
+async function place(source: Source, at: Point, offset = 0, target = board) {
+  const { width, height } = await view.load(source);
+  const scale = Math.min(1, 480 / Math.max(width, height));
+  const w = width * scale, h = height * scale;
+  const world = screenToWorld(camera, at);
+  target.addImage({ source, x: world.x - w / 2 + offset, y: world.y - h / 2 + offset, w, h });
+  target.activity = addActivity(target.activity, world, 1000);
+  refresh();
+}
+
+/** Notes and files that are not pictures go on the canvas as cards. */
+function placeCard(card: Pick<CardData, 'card' | 'ref' | 'title' | 'text'>, at: Point, offset = 0, target = board) {
+  const [w, h] = CARD_SIZE[card.card];
+  const world = screenToWorld(camera, at);
+  target.addCard({ ...card, x: world.x - w / 2 + offset, y: world.y - h / 2 + offset, w, h });
+  target.activity = addActivity(target.activity, world, 1000);
+  refresh();
+}
+const noteCard = (n: Note) => ({ card: 'note' as const, ref: n.id, title: n.title, text: n.text });
+
+/** Puts one library file on the canvas, as a picture or as a card. */
+async function placeSource(source: Source, title: string, at: Point, offset = 0, target = board) {
+  const kind = kindOf(source);
+  if (kind === 'imagen' || kind === 'gif') return place(source, at, offset, target);
+  placeCard({ card: kind, ref: source.kind === 'file' ? source.name : source.url, title }, at, offset, target);
+}
+
+async function addFiles(files: File[], at: Point) {
+  const target = board;
+  let offset = 0;
+  for (const f of files.filter(accepts)) {
+    try {
+      const source = await keepImage(f);
+      file(source, f.name);
+      await placeSource(source, f.name, at, offset, target);
+      drawShelf();
+      offset += 32;
+    } catch (error) { notice(`No se pudo agregar ${f.name}: ${error}`); }
+  }
+}
+
+type Sized = { source: Source; w: number; h: number };
+
+/** Lays pictures out in columns below whatever already sits there. */
+function placeColumns(loaded: Sized[], target: Board, origin: Point) {
+  const bottom = Math.max(origin.y, ...target.items.map(i => (i.kind === 'image' && i.x >= origin.x - 240 ? i.y + i.h + 24 : origin.y)));
+  const boxes = masonry(loaded, 240, Math.min(5, loaded.length || 1), 16);
+  loaded.forEach(({ source }, i) => {
+    const b = boxes[i];
+    target.addImage({ source, x: origin.x + b.x, y: bottom + b.y, w: b.w, h: b.h });
+  });
+  if (loaded.length) target.activity = addActivity(target.activity, { x: origin.x + 240, y: bottom + 240 }, 1000 * loaded.length);
+}
+
+async function addCaptures(list: Capture[]) {
+  // Fixed now: the person may switch tabs while these download.
+  const target = board;
+  const origin = screenToWorld(camera, { x: 40, y: 40 });
+  const loaded: Sized[] = [];
+  let failed = 0;
+  for (const c of list) {
+    let done = false;
+    // Best quality first; keep the first link that loads.
+    for (const url of c.urls) {
+      const source: Source = { kind: 'link', url, page: c.page, title: c.title };
+      try { const t = await view.load(source); loaded.push({ source, w: t.width, h: t.height }); done = true; break; }
+      catch { /* try the next size */ }
+    }
+    if (!done) failed++;
+  }
+  placeColumns(loaded, target, origin);
+  for (const { source } of loaded) file(source);
+  refresh();
+  drawShelf();
+  if (failed) notice(`${failed} imagen(es) no se pudieron descargar`);
+}
+
+const browser = setupBrowser(list => void addCaptures(list), notice);
+const openPage = (url: string) => { setScreen('canvas'); void browser.open(url); };
+
+const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
+
+/** Puts things on a canvas (the active one, another, or a new one) and shows it. */
+async function sendThings(keys: string[], canvas?: string | 'new') {
+  if (canvas === 'new') setSession(newTab(session));
+  else if (canvas) setSession(openCanvas(session, canvas));
+  setScreen('canvas');
+  await openBoard(session.active);
+  await showTab();
+  const target = board;
+  const things = allThings(library, session).filter(t => keys.includes(t.key) && !t.tab);
+  const loaded: Sized[] = [];
+  const cards: Thing[] = [];
+  for (const thing of things) {
+    if (thing.entry && isPicture(thing.entry.source)) {
+      try { const t = await view.load(thing.entry.source); loaded.push({ source: thing.entry.source, w: t.width, h: t.height }); }
+      catch { notice('Una imagen ya no esta disponible'); }
+    } else cards.push(thing);
+  }
+  if (loaded.length === 1) await place(loaded[0].source, middle(), 0, target);
+  else if (loaded.length) placeColumns(loaded, target, screenToWorld(camera, { x: 40, y: 40 }));
+  cards.forEach((thing, n) => placeThing(thing, middle(), n * 28, target));
+  refresh();
+}
+const sendToCanvas = (entries: Entry[]) => sendThings(entries.map(e => `e:${entryKey(e.source)}`));
+
+/** A note, file or palette at a point of the canvas. */
+function placeThing(thing: Thing, at: Point, offset = 0, target = board) {
+  if (thing.note) placeCard(noteCard(thing.note), at, offset, target);
+  else if (thing.palette) placeSwatches(thing.palette.colors, screenToWorld(camera, { x: at.x + offset, y: at.y + offset }), target);
+  else if (thing.entry) void placeSource(thing.entry.source, thing.entry.title, at, offset, target).catch(() => notice('Una imagen ya no esta disponible'));
+}
+
+/** Colors as squares with their code, centred on a world point. */
+function placeSwatches(colors: string[], world: Point, target = board) {
+  const side = 96, gap = 12;
+  const left = world.x - (colors.length * (side + gap) - gap) / 2;
+  colors.forEach((fill, n) => target.addShape({
+    shape: 'rect', x: left + n * (side + gap), y: world.y - side / 2, w: side, h: side, fill, color: inkOn(fill), size: 1, font: 14, text: fill.toUpperCase(),
+  }));
+  refresh();
+}
+
+// ---- notes and players ----
+const noteActions = () => ({
+  save: (note: Pick<Note, 'id' | 'title' | 'text' | 'folder'>) => { library = saveNote(library, note); afterLibrary(); },
+  remove: (id: string) => {
+    library = removeNote(library, id);
+    // Its cards on this canvas go with it.
+    const cards = board.items.filter(i => i.kind === 'card' && i.card === 'note' && i.ref === id).map(i => i.id);
+    if (cards.length) board.remove(cards);
+    afterLibrary();
+  },
+});
+function afterLibrary() {
+  syncNoteCards(room.shared());
+  if (screen === 'canvas') { refresh(); drawShelf(); } else redraw();
+  scheduleSave();
+}
+
+function editNote(id: string, fallback?: CardItem) {
+  const note = library.notes.find(n => n.id === id)
+    ?? { id, title: fallback?.title ?? '', text: fallback?.text ?? '', folder: library.selected };
+  openNote(note, { ...noteActions(), place: screen === 'canvas' && fallback ? undefined : noteId => void sendThings([`n:${noteId}`]) });
+}
+
+/** A new note; with a point, its card is put there once it says something. */
+function newNote(at?: Point) {
+  const id = crypto.randomUUID(), target = board;
+  const folder = (screen === 'home' && home.folder) || library.selected;
+  let placed = false;
+  openNote({ id, title: '', text: '', folder }, {
+    ...noteActions(),
+    save: note => {
+      noteActions().save(note);
+      if (at && !placed) { placed = true; setTool('move'); placeCard(noteCard(library.notes.find(n => n.id === id)!), at, 0, target); }
+    },
+  });
+}
+
+function openCard(item: CardItem) {
+  if (item.card === 'note') return editNote(item.ref, item);
+  const entry = library.entries.find(e => entryKey(e.source) === item.ref);
+  openPlayer(item.title, item.card, fullUrl(entry?.source ?? { kind: 'file', name: item.ref }));
+}
+
+// ---- screens ----
+const menu = $('#menu');
+const shelf = libraryState();
+const home = homeState();
+let detailFrom: 'home' | 'library' = 'library';
+const importInput = $<HTMLInputElement>('#import');
+importInput.onchange = () => {
+  const files = [...(importInput.files ?? [])];
+  importInput.value = '';
+  if (screen === 'canvas') void addFiles(files, middle());
+  else void addToFolder(files, (screen === 'home' && home.folder) || (screen === 'library' && shelf.folder) || library.selected);
+};
+let detail: DetailsState = { key: '', keys: [] };
+const getLibrary = () => library;
+const setLibrary = (next: Library) => { library = next; };
+const changeLibrary = (next: Library) => { library = next; redraw(); scheduleSave(); };
+
+function showDetails(key: string, keys: string[]) {
+  detailFrom = screen === 'home' ? 'home' : 'library';
+  detail = { key, keys };
+  setScreen('details');
+}
+
+function openThing(thing: Thing, keys: string[]) {
+  if (thing.tab) return goCanvas(openCanvas(session, thing.tab.id));
+  if (thing.note) return editNote(thing.note.id);
+  if (thing.palette) return void sendThings([thing.key]);
+  const kind = kindOf(thing.entry!.source);
+  if (kind === 'video' || kind === 'audio' || kind === 'pdf') return openPlayer(thing.name, kind, fullUrl(thing.entry!.source));
+  showDetails(entryKey(thing.entry!.source), keys.filter(k => k.startsWith('e:')).map(k => k.slice(2)));
+}
+
+async function removeThingsAndCanvases(keys: string[]) {
+  library = removeThings(library, keys, home.folder);
+  for (const id of canvasIds(keys)) await removeBoard(id);
+  redraw();
+  scheduleSave();
+}
+
+function renameThing(thing: Thing, name: string) {
+  const n = name.trim().slice(0, 120);
+  if (n && thing.tab) setSession(renameTab(session, thing.tab.id, n));
+  else if (n && thing.note) library = saveNote(library, { ...thing.note, title: n });
+  else if (n && thing.palette) library = savePalette(library, { ...thing.palette, name: n });
+  else if (n && thing.entry) library = { ...library, entries: library.entries.map(e => (entryKey(e.source) === entryKey(thing.entry!.source) ? { ...e, title: n } : e)) };
+  redraw();
+  scheduleSave();
+}
+
+let theme = savedTheme();
+/** Applies a theme to the page and the drawing. The last ink dot flips so it stays visible. */
+function useTheme(next: typeof theme) {
+  theme = next;
+  applyTheme(theme);
+  setSelectionColor(theme.text);
+  const ink = [...document.querySelectorAll<HTMLElement>('#bar .dot')].at(-1)!;
+  const was = ink.dataset.color!, now = theme.dark ? '#f4f1f6' : '#24123a';
+  ink.dataset.color = now;
+  ink.style.setProperty('--c', now);
+  if (color === was) useColor(now);
+  if (screen === 'home') redraw();
+}
+
+/* Updates only exist in the installed app: a browser or a dev run has nothing to replace. */
+const AUTO = 'actualizar-solo';
+let version = '';
+let announced = '';
+const updates: Updates | null = desktop && !import.meta.env.DEV ? createUpdates(tauriSource, {
+  auto: () => { try { return localStorage.getItem(AUTO) !== 'no'; } catch { return true; } },
+  setAuto: on => { try { localStorage.setItem(AUTO, on ? 'si' : 'no'); } catch { /* storage unavailable */ } },
+  before: async () => { if (!(await flush())) throw new Error('No se pudo guardar antes de instalar'); },
+  changed: ({ status, next }) => {
+    if (screen === 'home' && home.group === 'ajustes') redraw();
+    const key = `${status} ${next}`;
+    if (announced === key) return;
+    if (status === 'ready') notice(`Cardomen ${next} esta listo`, { label: 'Reiniciar', run: () => void updates?.install() }, true);
+    else if (status === 'available' && !updates?.auto()) notice(`Hay una version nueva: ${next}`, { label: 'Ver', run: openSettings }, true);
+    else return;
+    announced = key;
+  },
+}) : null;
+function openSettings() { home.group = 'ajustes'; setScreen('home'); }
+
+/** Draws the current screen again. */
+function redraw() {
+  if (screen === 'home') renderHome($('#home'), menu, home, {
+    session: () => session, library: getLibrary, redraw, board: openBoard,
+    apply: next => { library = next.library; session = next.session; drawTabs(); redraw(); scheduleSave(); },
+    open: openThing,
+    send: (keys, canvas) => void sendThings(keys, canvas),
+    remove: keys => void removeThingsAndCanvases(keys),
+    rename: renameThing,
+    duplicate: id => void duplicateBoard(id),
+    newCanvas: () => goCanvas(newTab(session)),
+    newNote: () => newNote(),
+    importFiles: () => importInput.click(),
+    theme: () => theme.id,
+    setTheme: id => useTheme(THEMES.find(t => t.id === id) ?? theme),
+    updates: () => updates,
+    version: () => version,
+  });
+  else if (screen === 'library') renderLibrary($('#library'), menu, shelf, {
+    library: getLibrary, change: changeLibrary, redraw, save: scheduleSave, details: showDetails,
+    send: entries => void sendToCanvas(entries), addFiles: (files, folder) => void addToFolder(files, folder),
+    palette: (id, picked) => {
+      if (!picked) return void sendThings([`p:${id}`]);
+      setScreen('canvas');
+      useColor(picked);
+      drawColors();
+    },
+  }, setLibrary);
+  else if (screen === 'details') renderDetails($('#details'), menu, detail, shelf, {
+    library: getLibrary, change: changeLibrary, redraw, save: scheduleSave,
+    send: entries => void sendToCanvas(entries),
+    back: () => setScreen(detailFrom),
+    go: key => { detail = { ...detail, key }; redraw(); },
+    openPage,
+  }, setLibrary);
+}
+
+function setScreen(next: Screen) {
+  screen = next;
+  closeMenu(menu);
+  action = null;
+  activePointer = null;
+  view.live.clear();
+  if (typing) label.blur();
+  shelfPanel.hidden = !shelfOpen || next !== 'canvas';
+  $('#shape-menu').hidden = true;
+  for (const [id, name] of [['#work', 'canvas'], ['#home', 'home'], ['#library', 'library'], ['#details', 'details']]) $(id).hidden = name !== next;
+  browser.park(next !== 'canvas');
+  room?.pointer(null);
+  room?.place();
+  $('#go-home').setAttribute('aria-pressed', String(next === 'home'));
+  $('#go-library').setAttribute('aria-pressed', String(next === 'library' || next === 'details'));
+  drawTabs();
+  if (next === 'canvas') { drawShelf(); dispatchEvent(new Event('resize')); requestAnimationFrame(refresh); }
+  else redraw();
+}
+
+async function duplicateBoard(id: string) {
+  const original = await openBoard(id);
+  const copyId = crypto.randomUUID();
+  const copy = new Board();
+  copy.load(original.serialize());
+  boards.set(copyId, copy);
+  setSession(duplicateCanvas(session, id, copyId));
+  redraw();
+}
+
+async function removeBoard(id: string) {
+  await flush();
+  room.removed(id);
+  try { await trashDoc(id); } catch (error) { return notice(`No se pudo eliminar: ${error}`); }
+  boards.delete(id);
+  written.delete(id);
+  setSession(deleteCanvas(session, id));
+  redraw();
+  scheduleSave();
+}
+
+$('#go-home').onclick = () => setScreen(screen === 'home' ? 'canvas' : 'home');
+const toggleLibrary = () => setScreen(screen === 'library' ? 'canvas' : 'library');
+$('#go-library').onclick = toggleLibrary;
+const search = setupSearch(openPage, text => { shelf.query = text; shelf.folder = null; setScreen('library'); });
+
+// Holding a drag over Inicio or Biblioteca opens it, so the drop can be made inside.
+for (const [id, to] of [['#go-home', 'home'], ['#go-library', 'library']] as const) {
+  let wait: number | undefined;
+  $(id).addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) wait ??= window.setTimeout(() => setScreen(to), 500); });
+  $(id).addEventListener('dragover', e => e.preventDefault());
+  for (const end of ['dragleave', 'drop']) $(id).addEventListener(end, () => { clearTimeout(wait); wait = undefined; });
+}
+dropTarget($('#new-tab'), keys => void sendThings(keys, 'new'));
+
+// The page view is native and sits above everything: step it aside while something floats over it.
+const floating = ['#menu', '#modal', '#search', '#welcome'].map(q => $(q));
+const cover = new MutationObserver(() => browser.cover(floating.some(n => !n.hidden)));
+floating.forEach(n => cover.observe(n, { attributes: true, attributeFilter: ['hidden'] }));
+
+// ---- shared room ----
+let profile: Profile = defaultProfile();
+const keepProfile = (next: Profile) => { profile = { ...next, seen: WELCOME }; void saveProfile(profile).catch(error => notice(`No se pudo guardar el perfil: ${error}`)); };
+
+/** Note cards carry the note's words, so people without the note can read them. */
+function syncNoteCards(id: string) {
+  const target = boards.get(id);
+  if (!target) return;
+  for (const item of target.items) {
+    if (item.kind !== 'card' || item.card !== 'note') continue;
+    const note = library.notes.find(n => n.id === item.ref);
+    if (note && (note.title !== item.title || note.text !== (item.text ?? ''))) target.update(item.id, { title: note.title, text: note.text });
+  }
+}
+
+/** Fetches the pictures that just arrived, once each. */
+const arriving = new Set<string>();
+function loadArrived(target: Board) {
+  for (const item of target.items) {
+    if (item.kind !== 'image') continue;
+    const key = item.source.kind === 'file' ? item.source.name : item.source.url;
+    if (arriving.has(key)) continue;
+    arriving.add(key);
+    view.load(item.source).catch(() => { arriving.delete(key); view.markMissing(item.source); }).finally(refresh);
+  }
+}
+
+const room = setupRoom({
+  me: () => profile,
+  camera: () => camera,
+  shown: () => (screen === 'canvas' ? session.active : null),
+  current: () => session.active,
+  notice,
+  menu: $('#menu'),
+  beforeShare: syncNoteCards,
+  hooks: canvas => ({
+    board: () => boards.get(canvas()) ?? null,
+    outgoing: items => items.map(i => {
+      const note = i.kind === 'card' && i.card === 'note' ? library.notes.find(n => n.id === i.ref) : undefined;
+      return note ? { ...i, title: note.title, text: note.text } as Item : i;
+    }),
+    readFile: name => readImage({ kind: 'file', name }),
+    keepFile: async blob => {
+      const source = await keepImage(blob);
+      return source.kind === 'file' ? source.name : '';
+    },
+    changed: () => {
+      const target = boards.get(canvas());
+      if (!target) return;
+      // Someone rewrote a note that is also here: keep the two the same.
+      for (const item of target.items) {
+        if (item.kind !== 'card' || item.card !== 'note') continue;
+        const note = library.notes.find(n => n.id === item.ref);
+        if (note && (note.title !== item.title || note.text !== (item.text ?? ''))) library = saveNote(library, { ...note, title: item.title, text: item.text ?? '' });
+      }
+      loadArrived(target);
+      if (target === board && screen === 'canvas') refresh();
+      else scheduleSave();
+    },
+    warn: notice,
+  }),
+  visit: async (title, state) => {
+    const id = crypto.randomUUID();
+    const copy = new Board();
+    copy.load(JSON.stringify(state));
+    boards.set(id, copy);
+    session = renameTab(newTab(session, id), id, title === 'Invitado' ? 'Sala compartida' : `Sala de ${title}`);
+    setScreen('canvas');
+    await showTab();
+    return id;
+  },
+});
+
+// ---- commands ----
+function setTool(next: Tool) {
+  tool = next;
+  all('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === next)));
+  // The shapes button shows the shape in use.
+  $('#shapes').setAttribute('aria-pressed', String(SHAPES.includes(next)));
+  if (SHAPES.includes(next)) $('#shapes').innerHTML = $(`#shape-menu [data-tool="${next}"]`).innerHTML;
+  $('#shape-menu').hidden = true;
+  stage.style.cursor = next === 'move' ? 'default' : 'crosshair';
+  if (next !== 'move') selected = new Set();
+  refresh();
+}
+/** Runs an edit on the selection. */
+function edit(change: (ids: string[]) => void) {
+  if (!selected.size || action) return;
+  change([...selected]);
+  refresh();
+}
+/** Changes every selected image in place, as one undo step. */
+const editImages = (change: (img: ImageItem) => Partial<ImageItem>) => edit(() => {
+  const list = images();
+  if (!list.length) return;
+  board.checkpoint();
+  board.patch(list.map(i => ({ ...i, ...change(i) })));
+});
+const remove = () => edit(ids => { board.remove(ids); selected = new Set(); });
+const duplicate = () => edit(ids => { selected = new Set(board.duplicateMany(ids).map(i => i.id)); });
+const flip = () => editImages(i => ({ flip: !i.flip }));
+const rotate = () => editImages(i => ({ rot: (i.rot ?? 0) + Math.PI / 2 }));
+const reorder = (to: 'front' | 'back') => edit(ids => board.reorder(ids, to));
+const reset = () => editImages(() => ({ rot: 0, flip: false }));
+const selectAll = () => { setTool('move'); selected = new Set(board.touchable().map(i => i.id)); refresh(); };
+const undo = () => { if (!action) { board.undo(); loadTextures(board); refresh(); } };
+const redo = () => { if (!action) { board.redo(); loadTextures(board); refresh(); } };
+const resetZoom = () => { camera = zoomAt(camera, 1 / camera.zoom, { x: stage.clientWidth / 2, y: stage.clientHeight / 2 }); refresh(); };
+function fitAll() {
+  const box = boundsOf(board.visible());
+  if (!box) return;
+  const [left, right, top, bottom] = [box.x, box.x + box.w, box.y, box.y + box.h];
+  const want = Math.min(1, (stage.clientWidth - 80) / (right - left || 1), (stage.clientHeight - 80) / (bottom - top || 1));
+  const zoom = zoomAt({ x: 0, y: 0, zoom: 1 }, want, { x: 0, y: 0 }).zoom;
+  camera = { zoom, x: stage.clientWidth / 2 - ((left + right) / 2) * zoom, y: stage.clientHeight / 2 - ((top + bottom) / 2) * zoom };
+  refresh();
+}
+
+// ---- files out ----
+async function exportAs(format: 'jpg' | 'png' | 'pdf') {
+  if (screen !== 'canvas') setScreen('canvas');
+  const picked = chosen();
+  const items = picked.length ? picked : board.visible();
+  notice('Exportando…');
+  try {
+    const made = await renderItems(items, library, { background: format === 'png' ? undefined : '#000000', mono: i => board.isMono(i) });
+    if (!made) return notice('No hay nada que exportar');
+    let blob = await toBlob(made.canvas, format === 'png' ? 'image/png' : 'image/jpeg', 0.92);
+    if (format === 'pdf') blob = new Blob([pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()), made.canvas.width, made.canvas.height)], { type: 'application/pdf' });
+    const name = session.tabs.find(t => t.id === session.active)?.name ?? 'canvas';
+    const path = await saveExport(`${name}.${format}`, blob);
+    notice(`Guardado: ${path}`, desktop ? { label: 'Mostrar en carpeta', run: () => void showInFolder(path).catch(error => notice(String(error))) } : undefined);
+  } catch (error) { notice(`No se pudo exportar: ${error}`); }
+}
+
+const TOOLS: [Tool, string, string][] = [
+  ['move', 'Mover', 'V'], ['pick', 'Gotero', 'I'], ['pen', 'Lapiz vectorial', 'P'], ['pixel', 'Lapiz de pixeles', 'X'], ['erase', 'Borrador', 'E'],
+  ['rect', 'Rectangulo', 'R'], ['ellipse', 'Elipse', 'O'], ['diamond', 'Rombo', 'D'], ['arrow', 'Flecha', 'A'], ['line', 'Linea', 'L'], ['text', 'Texto', 'T'],
+];
+
+const onCanvas = (run: () => void) => () => { if (screen !== 'canvas') setScreen('canvas'); run(); };
+
+function showShortcuts() {
+  openList('Atajos de teclado', [
+    ...TOOLS.map(([, name, key]): [string, string] => [key, name]),
+    ['Espacio', 'Mover la vista mientras se mantiene'], ['F', 'Ver todo'], ['C', 'Capas'], ['Ctrl+G', 'Agrupar en una capa'], ['0', 'Zoom 100%'], ['N', 'Nota nueva'], ['B', 'Biblioteca junto al canvas'],
+    ['Ctrl+H', 'Inicio'], ['Ctrl+B', 'Biblioteca'], ['Ctrl+L', 'Buscar'], ['Ctrl+O', 'Importar archivos'], ['Ctrl+E', 'Exportar PNG'],
+    ['Ctrl+T', 'Canvas nuevo'], ['Ctrl+W', 'Cerrar canvas'], ['Ctrl+Z / Ctrl+Y', 'Deshacer / rehacer'], ['Ctrl+D', 'Duplicar'], ['Ctrl+A', 'Seleccionar todo'], ['Ctrl+C / Ctrl+X / Ctrl+V', 'Copiar, cortar y pegar'],
+  ]);
+}
+
+const fileCommands = (): Command[] => [
+  { label: 'Canvas nuevo', keys: 'Ctrl+T', run: () => goCanvas(newTab(session)) },
+  { label: 'Nota nueva', keys: 'N', run: () => newNote(screen === 'canvas' ? middle() : undefined) },
+  { label: 'Importar archivos…', keys: 'Ctrl+O', run: () => importInput.click() },
+  null,
+  { label: 'Quitar fondo', disabled: screen !== 'canvas' || !images().length, run: () => void cutBackground() },
+  { label: 'Extraer 5 colores', disabled: screen !== 'canvas' || !images().length, run: () => void extractColors() },
+  { label: selected.size ? 'Exportar seleccion' : 'Exportar canvas', sub: [
+    { label: 'Imagen JPG', run: () => void exportAs('jpg') },
+    { label: 'Imagen PNG (fondo transparente)', keys: 'Ctrl+E', run: () => void exportAs('png') },
+    { label: 'Guardar como PDF', run: () => void exportAs('pdf') },
+  ] },
+];
+
+const appCommands = (): Command[] => [
+  { label: 'Archivo', sub: fileCommands() },
+  { label: 'Canvas', sub: [
+    { label: 'Reabrir cerrado', keys: 'Ctrl+Shift+T', run: () => goCanvas(reopenTab(session)) },
+    { label: 'Duplicar actual', run: () => void duplicateBoard(session.active).then(() => notice('Copia creada en Inicio')) },
+    { label: 'Cerrar actual', keys: 'Ctrl+W', run: () => { setSession(closeTab(session, session.active)); redraw(); } },
+  ] },
+  { label: 'Capas', sub: [
+    { label: 'Mostrar u ocultar la lista', keys: 'C', run: onCanvas(() => showLayers(!layersOpen)) },
+    { label: 'Capa nueva', run: onCanvas(() => { board.addLayer(); refresh(); }) },
+    { label: 'Agrupar seleccion', keys: 'Ctrl+G', disabled: !selected.size, run: onCanvas(groupSelection) },
+    { label: 'Aplanar capa activa', run: onCanvas(() => void flatten(board.active)) },
+  ] },
+  { label: 'Herramientas', sub: TOOLS.map(([id, label, keys]) => ({ label, keys, run: onCanvas(() => setTool(id)) })) },
+  { label: 'Ver', sub: [
+    { label: 'Inicio', keys: 'Ctrl+H', run: () => setScreen('home') },
+    { label: 'Biblioteca', keys: 'Ctrl+B', run: () => setScreen('library') },
+    { label: 'Biblioteca junto al canvas', keys: 'B', run: onCanvas(() => showShelf(!shelfOpen)) },
+    { label: 'Buscar o navegar', keys: 'Ctrl+L', run: () => search.open(true) },
+    null,
+    { label: 'Ver todo', keys: 'F', run: onCanvas(fitAll) },
+    { label: 'Zoom 100%', keys: '0', run: onCanvas(resetZoom) },
+  ] },
+  null,
+  { label: 'Ajustes', run: openSettings },
+  { label: 'Perfil…', run: () => openWelcome(profile, keepProfile, 'profile') },
+  { label: 'Ver la bienvenida', run: () => openWelcome(profile, keepProfile) },
+  { label: 'Atajos de teclado', keys: 'F1', run: showShortcuts },
+];
+
+/** Opens a menu under the button that asked for it. */
+function dropdown(button: HTMLElement, commands: Command[]) {
+  const r = button.getBoundingClientRect();
+  showMenu(menu, r.left, r.bottom + 4, commands);
+}
+$('#logo').onclick = () => dropdown($('#logo'), appCommands());
+$('#file-menu').onclick = () => dropdown($('#file-menu'), fileCommands());
+
+stage.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const at = local(e);
+  const item = hit(board.touchable(), screenToWorld(camera, at), 6 / camera.zoom);
+  const { clientX: x, clientY: y } = e;
+  const paste: Command[] = held ? [{ label: 'Pegar', keys: 'Ctrl+V', run: () => pasteHeld(at) }] : [];
+  const general: Command[] = [
+    ...paste,
+    { label: 'Nota nueva aqui', keys: 'N', run: () => newNote(at) },
+    { label: 'Importar archivos…', keys: 'Ctrl+O', run: () => importInput.click() },
+    null,
+    { label: 'Seleccionar todo', keys: 'Ctrl+A', run: selectAll },
+    { label: 'Ver todo', keys: 'F', run: fitAll },
+    { label: 'Zoom 100%', keys: '0', run: resetZoom },
+    null,
+    ...fileCommands().slice(-1),
+    { label: 'Gotero', keys: 'I', run: startPick },
+    { label: 'Canvas nuevo', keys: 'Ctrl+T', run: () => setSession(newTab(session)) },
+    { label: 'Reabrir canvas cerrado', keys: 'Ctrl+Shift+T', run: () => setSession(reopenTab(session)) },
+  ];
+  if (!item) return showMenu(menu, x, y, general);
+  // Right click inside a selection acts on all of it.
+  const keep = selected.has(item.id) ? [...selected] : [item.id];
+  setTool('move');
+  selected = new Set(keep);
+  refresh();
+  const only = keep.length === 1 ? item : null;
+  const source = only?.kind === 'image' ? only.source : null;
+  const picture: Command[] = images().length ? [
+    { label: 'Quitar fondo', run: () => void cutBackground() },
+    { label: 'Extraer 5 colores', run: () => void extractColors() },
+    { label: 'Imagen', sub: [
+      { label: 'Voltear horizontal', keys: 'H', run: flip },
+      { label: 'Girar 90°', keys: 'R', run: rotate },
+      { label: 'Quitar giro y volteo', run: reset },
+    ] },
+  ] : [];
+  const card: Command[] = only?.kind === 'card' ? [
+    { label: only.card === 'note' ? 'Editar nota' : 'Abrir', run: () => openCard(only) },
+    ...(only.card === 'note' ? [{ label: 'Eliminar nota de todas partes', danger: true, confirm: 'Confirmar: eliminar nota', run: () => noteActions().remove(only.ref) }] : []),
+  ] : [];
+  const text: Command[] = only?.kind === 'shape' ? [{ label: 'Escribir texto', run: () => writeLabel(only.id) }] : [];
+  showMenu(menu, x, y, [
+    ...card, ...text, ...picture,
+    { label: 'Copiar', keys: 'Ctrl+C', run: () => void document.execCommand('copy') },
+    { label: 'Cortar', keys: 'Ctrl+X', run: () => void document.execCommand('cut') },
+    ...paste,
+    { label: 'Duplicar', keys: 'Ctrl+D', run: duplicate },
+    { label: 'Agrupar en capa nueva', keys: 'Ctrl+G', run: groupSelection },
+    { label: 'Ordenar', sub: [
+      { label: 'Traer al frente', keys: ']', run: () => reorder('front') },
+      { label: 'Enviar al fondo', keys: '[', run: () => reorder('back') },
+    ] },
+    ...fileCommands().slice(-1),
+    null,
+    ...(source?.kind === 'link' ? [{ label: 'Abrir pagina de origen', run: () => void openPage(source.page) }] : []),
+    { label: keep.length > 1 ? `Eliminar (${keep.length})` : 'Eliminar', keys: 'Supr', run: remove },
+  ]);
+});
+addEventListener('contextmenu', e => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault(); });
+addEventListener('pointerdown', e => { if (!(e.target as Element).closest('.menu, #logo, #file-menu')) closeMenu(menu); });
+
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (!$('#welcome').hidden) return;
+  if (e.key === 'Escape' && !$('#room-card').hidden) { $('#room-card').hidden = true; return; }
+  if (e.key === 'F1') { e.preventDefault(); showShortcuts(); return; }
+  if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
+  if (e.key === 'Escape' && !menu.hidden) { closeMenu(menu); return; }
+  if (ctrl && key === 'l') { e.preventDefault(); search.open(true); return; }
+  if (ctrl && key === 'h') { e.preventDefault(); setScreen('home'); return; }
+  if (ctrl && key === 'b') { e.preventDefault(); toggleLibrary(); return; }
+  if (ctrl && key === 'o') { e.preventDefault(); importInput.click(); return; }
+  if (ctrl && key === 'e') { e.preventDefault(); void exportAs('png'); return; }
+  if (ctrl && key === 't') { e.preventDefault(); goCanvas(e.shiftKey ? reopenTab(session) : newTab(session)); return; }
+  if (ctrl && key === 'w') { e.preventDefault(); if (screen === 'canvas') setSession(closeTab(session, session.active)); return; }
+  if (ctrl && e.key === 'Tab') {
+    e.preventDefault();
+    const i = session.tabs.findIndex(t => t.id === session.active), n = session.tabs.length;
+    goCanvas({ ...session, active: session.tabs[(i + (e.shiftKey ? n - 1 : 1)) % n].id });
+    return;
+  }
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  if (screen !== 'canvas') {
+    if (e.key === 'Escape') setScreen(screen === 'details' ? detailFrom : 'canvas');
+    else if (key === 'b' && !ctrl) toggleLibrary();
+    else if (key === 'n' && !ctrl) { e.preventDefault(); newNote(); }
+    else if (screen === 'details' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { detail = { ...detail, key: step(detail, e.key === 'ArrowLeft' ? -1 : 1) }; redraw(); }
+    return;
+  }
+  if (e.code === 'Space') { space = true; e.preventDefault(); }
+  else if (ctrl && key === 'z') (e.shiftKey ? redo : undo)();
+  else if (ctrl && key === 'y') { e.preventDefault(); redo(); }
+  else if (ctrl && key === 'd') { e.preventDefault(); duplicate(); }
+  else if (ctrl && key === 'a') { e.preventDefault(); selectAll(); }
+  else if (ctrl && key === 'g') { e.preventDefault(); groupSelection(); }
+  else if (ctrl) return;
+  else if (e.key === 'Delete' || e.key === 'Backspace') remove();
+  else if (e.key === 'Escape') { selected = new Set(); refresh(); }
+  else if (key === 'n') { e.preventDefault(); newNote(pointer); }
+  else if (key === 'i') startPick();
+  else if (key === 'c') showLayers(!layersOpen);
+  else if (key === 'v') setTool('move');
+  else if (key === 'p') setTool('pen');
+  else if (key === 'e') setTool('erase');
+  else if (key === 'b') showShelf(!shelfOpen);
+  else if (key === 'h') flip();
+  // R turns selected pictures, and otherwise draws rectangles.
+  else if (key === 'r') { if (images().length) rotate(); else setTool('rect'); }
+  else if (key === 'x') setTool('pixel');
+  else if (key === 'o') setTool('ellipse');
+  else if (key === 'd') setTool('diamond');
+  else if (key === 'a') setTool('arrow');
+  else if (key === 'l') setTool('line');
+  else if (key === 't') { e.preventDefault(); setTool('text'); }
+  else if (key === 'f') fitAll();
+  else if (key === '0') resetZoom();
+  else if (e.key === ']') reorder('front');
+  else if (e.key === '[') reorder('back');
+});
+addEventListener('keyup', e => { if (e.code === 'Space') space = false; });
+addEventListener('blur', () => (space = false));
+
+addEventListener('dragover', e => e.preventDefault());
+/** On the canvas pictures land where dropped; elsewhere they go to the folder in view. */
+function receive(files: File[], at: Point, toShelf = false) {
+  if (screen === 'canvas' && !toShelf) void addFiles(files, at);
+  else void addToFolder(files, (screen === 'home' && home.folder) || (screen === 'library' && shelf.folder) || library.selected);
+}
+/** A picture dragged from a page is kept as its link; `files` is the fallback. */
+async function receiveLink(capture: Capture, files: File[], at: Point, toShelf: boolean) {
+  const onCanvas = screen === 'canvas' && !toShelf;
+  const folder = (screen === 'home' && home.folder) || (screen === 'library' && shelf.folder) || library.selected;
+  const target = board;
+  for (const url of capture.urls) {
+    const source: Source = { kind: 'link', url, page: capture.page, title: capture.title };
+    try { await view.load(source); }
+    catch { continue; /* try the next size */ }
+    if (onCanvas) await place(source, at, 0, target);
+    file(source, capture.title, folder);
+    if (!onCanvas) redraw();
+    drawShelf();
+    scheduleSave();
+    return;
+  }
+  if (files.some(accepts)) receive(files, at, toShelf);
+  else notice('No se pudo descargar esa imagen');
+}
+
+addEventListener('drop', e => {
+  e.preventDefault();
+  const data = e.dataTransfer;
+  if (!data) return;
+  // Dropped on the side panel, things are filed there instead of placed.
+  const toShelf = !!(e.target as Element).closest?.('#shelf');
+  if (!$('#modal').hidden || !$('#welcome').hidden) return;
+  if (data.types.includes(DRAG_TYPE)) {
+    if (screen !== 'canvas' || toShelf || !(e.target as Element).closest('#stage')) return;
+    const keys: string[] = JSON.parse(data.getData(DRAG_TYPE) || '[]');
+    const at = local(e);
+    // A handful lands where dropped; a whole folder is laid out in columns.
+    if (keys.length > 6) return void sendThings(keys);
+    void (async () => {
+      let offset = 0;
+      for (const thing of allThings(library, session).filter(t => keys.includes(t.key) && !t.tab)) {
+        placeThing(thing, at, offset);
+        offset += 32;
+      }
+    })();
+    return;
+  }
+  // Both must be read now: the drag data is gone after the event.
+  const files = [...data.files], at = local(e);
+  const capture = draggedCapture({ plain: data.getData('text/plain'), html: data.getData('text/html'), uriList: data.getData('text/uri-list') });
+  if (capture) void receiveLink(capture, files, at, toShelf);
+  else receive(files, at, toShelf);
+});
+
+// ---- copy and paste ----
+/** The last thing copied inside the app; it still counts while the clipboard says the same. */
+let held: { text: string; items?: Item[]; keys?: string[] } | null = null;
+const lines = (text: string) => text.replace(/\r\n/g, '\n');
+
+/** What Ctrl+C takes on the screen in view. */
+function copying(): { text: string; items?: Item[]; keys?: string[] } | null {
+  if (screen === 'canvas') {
+    const items = chosen();
+    return items.length ? { text: textOf(items), items: structuredClone(items) } : null;
+  }
+  const wanted = screen === 'home' ? [...home.picked] : screen === 'library' ? [...shelf.picked].map(k => `e:${k}`) : [`e:${detail.key}`];
+  const things = allThings(library, session).filter(t => wanted.includes(t.key) && !t.tab);
+  if (!things.length) return null;
+  const text = things.map(t => {
+    if (t.entry) return t.entry.source.kind === 'link' ? t.entry.source.url : t.entry.source.name;
+    if (t.note) return t.note.text || t.name;
+    return t.palette ? t.palette.colors.join(' ') : t.name;
+  }).join('\n');
+  return { text, keys: things.map(t => t.key) };
+}
+
+/** Also leaves a picture of the copy on the clipboard, so it pastes into other programs. */
+function copyPicture(taken: { text: string; items?: Item[]; keys?: string[] }) {
+  const entries = allThings(library, session).filter(t => taken.keys?.includes(t.key));
+  const items: Item[] = taken.items ?? (entries.length === 1 && entries[0].type === 'imagen'
+    ? [{ id: 'copy', kind: 'image', source: entries[0].entry!.source, x: 0, y: 0, w: 1, h: 1 }] : []);
+  if (!items.some(i => i.kind !== 'card')) return;
+  const picture = (async () => {
+    // A single picture goes as it is, at its own size.
+    const only = items.length === 1 && items[0].kind === 'image' ? items[0] : null;
+    if (only && !only.rot && !only.flip) return withOriginal(only.source, img => {
+      const canvas = el('canvas', { width: img.naturalWidth, height: img.naturalHeight });
+      canvas.getContext('2d')!.drawImage(img, 0, 0);
+      return toBlob(canvas, 'image/png');
+    });
+    const made = await renderItems(items, library, { pad: 0, mono: i => board.isMono(i) });
+    if (!made) throw new Error('nada que copiar');
+    return toBlob(made.canvas, 'image/png');
+  })();
+  void navigator.clipboard?.write([new ClipboardItem({ 'image/png': picture, 'text/plain': new Blob([taken.text], { type: 'text/plain' }) })])
+    .catch(error => console.warn('the picture did not reach the clipboard', error));
+}
+
+/** Whether the keys belong to a text being written or selected. */
+const writingText = (target: EventTarget | null) =>
+  !$('#welcome').hidden || !$('#modal').hidden || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || !!getSelection()?.toString();
+
+function copy(e: ClipboardEvent, cut: boolean) {
+  if (writingText(e.target) || !e.clipboardData) return;
+  const taken = copying();
+  if (!taken) return;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', taken.text);
+  held = taken;
+  copyPicture(taken);
+  const count = taken.items?.length ?? taken.keys!.length;
+  if (cut && taken.items) remove();
+  notice(`${cut && taken.items ? 'Cortado' : 'Copiado'}: ${count} elemento${count === 1 ? '' : 's'}`);
+}
+addEventListener('copy', e => copy(e, false));
+addEventListener('cut', e => copy(e, true));
+
+function pasteHeld(at: Point) {
+  if (!held) return;
+  if (screen !== 'canvas') return notice('Eso ya está en la app: pégalo en un canvas');
+  if (held.items) {
+    setTool('move');
+    selected = new Set(board.paste(copies(held.items, screenToWorld(camera, at))).map(i => i.id));
+    loadTextures(board);
+    refresh();
+  } else {
+    allThings(library, session).filter(t => held!.keys!.includes(t.key)).forEach((thing, n) => placeThing(thing, at, n * 32));
+  }
+}
+
+addEventListener('paste', e => {
+  const data = e.clipboardData;
+  if (!data || !$('#welcome').hidden || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  e.preventDefault();
+  const text = lines(data.getData('text/plain'));
+  if (held && text === lines(held.text)) return pasteHeld(pointer);
+  const files = [...data.files];
+  // A picture copied from a page is kept as its link, the same as when it is dragged.
+  const capture = draggedCapture({ plain: text, html: data.getData('text/html'), uriList: text.trim() });
+  if (capture) return void receiveLink(capture, files, pointer, false);
+  if (files.length) return receive(files, pointer);
+  if (screen === 'canvas' && text.trim()) {
+    const words = text.trim().slice(0, 2000), at = screenToWorld(camera, pointer);
+    const shape = newShape('text', at), size = measure(words, shape.font);
+    setTool('move');
+    selected = new Set([board.addShape({ ...shape, ...size, x: at.x - size.w / 2, y: at.y - size.h / 2, text: words }).id]);
+    refresh();
+  }
+});
+
+all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool as Tool)));
+$('#shapes').onclick = () => { $('#shape-menu').hidden = !$('#shape-menu').hidden; };
+addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#shape-menu, #shapes')) $('#shape-menu').hidden = true; }, true);
+all('[data-color]').forEach(b => (b.onclick = () => { useColor(b.dataset.color!); drawColors(); }));
+all('[data-size]').forEach(b => (b.onclick = () => { size = Number(b.dataset.size); all('[data-size]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); }));
+$('#undo').onclick = undo;
+$('#redo').onclick = redo;
+$('#zoom').onclick = resetZoom;
+$('#new-tab').onclick = () => goCanvas(newTab(session));
+
+if (desktop) {
+  const appWindow = getCurrentWindow();
+  all('[data-window]').forEach(b => (b.onclick = () => void appWindow[b.dataset.window as 'minimize' | 'toggleMaximize' | 'close']()));
+  // Save what is pending before the window goes away.
+  void appWindow.onCloseRequested(async () => { await flush(); });
+} else $('#window-buttons').hidden = true;
+
+async function restore() {
+  for (const [name, apply] of [
+    ['sesion', (d: Session) => { if (Array.isArray(d.tabs) && d.tabs.length) session = d; else throw new Error('vacia'); }],
+    ['biblioteca', (d: Library) => { if (Array.isArray(d.folders) && Array.isArray(d.entries)) library = upgrade(d); else throw new Error('vacia'); }],
+  ] as const) {
+    const text = await readDoc(name);
+    if (!text) continue;
+    try { (apply as (d: unknown) => void)(JSON.parse(text)); }
+    catch { notice(`Un archivo estaba danado. Quedo aparte en: ${await setAside(name)}`); }
+  }
+  const firstLibrary = !(await readDoc('biblioteca'));
+  await showTab();
+  // Coming from the earlier version: what is already on the canvas goes into the library.
+  if (firstLibrary) for (const item of [...board.items].reverse()) if (item.kind === 'image') library = addEntry(library, item.source);
+  ready = true;
+  scheduleSave();
+  $('#toggle-shelf').setAttribute('aria-pressed', String(shelfOpen));
+  useTheme(theme);
+  setScreen('home');
+  if (desktop) void getVersion().then(v => { version = v; redraw(); });
+  void updates?.check();
+  const saved = await readProfile();
+  if (saved) profile = saved;
+  // Someone new gets the whole tour; after an update, only the greeting.
+  if (!saved) openWelcome(profile, keepProfile);
+  else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, keepProfile, 'greet');
+}
+void restore().catch(error => notice(`No se pudo leer lo guardado: ${error}`));

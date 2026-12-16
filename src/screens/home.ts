@@ -1,0 +1,412 @@
+/** Inicio: everything the app holds, in one list that can be dragged around. */
+import type { Board, Source } from '../board';
+import { ago, editName, el } from '../dom';
+import { addFolder, removeFolder, renameFolder, type Library } from '../library';
+import { showMenu, type Command } from '../menu';
+import { icon } from '../media';
+import { refileCanvases, type Session } from '../session';
+import { THEMES } from '../theme';
+import type { Updates } from '../updates';
+import { updatesPanel } from './updates-panel';
+import { drawThumbnail } from '../thumbnail';
+import { thumbUrl } from '../thumbs';
+import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
+
+export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; picked: Set<string>; anchor: string; renaming: string };
+export const homeState = (): HomeState => ({ group: 'todo', folder: null, query: '', sort: 'date', view: 'grid', picked: new Set(), anchor: '', renaming: '' });
+
+export type HomeActions = {
+  session: () => Session;
+  library: () => Library;
+  apply: (next: { library: Library; session: Session }) => void; // saves and draws again
+  redraw: () => void;
+  board: (id: string) => Promise<Board>;
+  open: (thing: Thing, keys: string[]) => void;
+  send: (keys: string[], canvas?: string | 'new') => void;
+  remove: (keys: string[]) => void;
+  rename: (thing: Thing, name: string) => void;
+  duplicate: (id: string) => void;
+  newCanvas: () => void;
+  newNote: () => void;
+  importFiles: () => void;
+  theme: () => string;
+  setTheme: (id: string) => void;
+  updates: () => Updates | null;
+  version: () => string;
+};
+
+/** The side list: each entry is a group of kinds. */
+const GROUPS: { id: string; label: string; color: string; types: ThingType[] | null }[] = [
+  { id: 'todo', label: 'Todo', color: 'var(--text)', types: null },
+  { id: 'canvas', label: 'Canvas', color: '#f7b98f', types: ['canvas'] },
+  { id: 'notas', label: 'Notas', color: '#f2766a', types: ['nota'] },
+  { id: 'imagenes', label: 'Imágenes', color: '#f09fbd', types: ['imagen'] },
+  { id: 'videos', label: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'] },
+  { id: 'audio', label: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'] },
+  { id: 'paletas', label: 'Paletas', color: '#d8628a', types: ['paleta'] },
+];
+
+/** How the board is laid out: which kinds sit together, and in what shape. */
+const SECTIONS: { name: string; color: string; types: ThingType[]; shape: 'wide' | 'notes' | 'feed' }[] = [
+  { name: 'Canvas', color: '#f7b98f', types: ['canvas'], shape: 'wide' },
+  { name: 'Notas', color: '#f2766a', types: ['nota'], shape: 'notes' },
+  { name: 'Paletas', color: '#d8628a', types: ['paleta'], shape: 'notes' },
+  { name: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'], shape: 'feed' },
+  { name: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'], shape: 'notes' },
+  { name: 'Imágenes', color: '#f09fbd', types: ['imagen'], shape: 'feed' },
+];
+
+/** Which sections are unfolded, remembered between visits. */
+const OPEN = 'inicio-abierto';
+let openSections: Set<string> | null = null;
+function unfolded(): Set<string> {
+  if (openSections) return openSections;
+  let saved: string[] = [];
+  try { saved = JSON.parse(localStorage.getItem(OPEN) ?? '[]'); } catch { /* storage unavailable */ }
+  return (openSections = new Set(saved));
+}
+function setUnfolded(name: string, on: boolean) {
+  if (on) unfolded().add(name); else unfolded().delete(name);
+  try { localStorage.setItem(OPEN, JSON.stringify([...unfolded()])); } catch { /* storage unavailable */ }
+}
+
+const CHEVRON = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+const GEAR = '<svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>';
+
+const svg = (name: string) => { const s = el('span', { className: 'kind' }); s.dataset.kind = name; s.innerHTML = icon(name); return s; };
+
+/** Every folder keeps the same color, taken from its name. */
+const HUES = ['#5aa9ff', '#ffd166', '#ff7ac8', '#4fd8c4', '#b18cff', '#ff7a5c', '#b8f36b'];
+const hue = (name: string) => HUES[[...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
+
+/** Marks the drag of a whole folder: it can go to a canvas, but nothing here takes it in. */
+const FOLDER_DRAG = 'application/x-ref-folder';
+
+/** Small copies are made as they come near the screen, so hundreds of pictures open at once. */
+const near = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    near!.unobserve(target);
+    loads.get(target)?.();
+  }
+}, { rootMargin: '600px' });
+const loads = new WeakMap<Element, () => void>();
+
+function picture(source: Source, kind: ThingType) {
+  const img = el('img', { alt: '', draggable: false });
+  const load = () => void thumbUrl(source).then(url => (img.src = url)).catch(() => img.replaceWith(svg(kind)));
+  if (near) { loads.set(img, load); near.observe(img); } else load();
+  return img;
+}
+
+function preview(thing: Thing, act: HomeActions, big: boolean): Node {
+  if (thing.tab) {
+    if (!big) return svg('canvas');
+    const canvas = el('canvas', { width: 320, height: 200 });
+    void act.board(thing.tab.id).then(board => drawThumbnail(canvas, board, act.library()));
+    return canvas;
+  }
+  if (thing.note) return big ? el('p', { textContent: thing.note.text.slice(0, 220) }) : svg('nota');
+  if (thing.palette) return el('span', { className: 'strip' }, ...thing.palette.colors.slice(0, big ? 12 : 4).map(c => { const i = el('i'); i.style.background = c; return i; }));
+  if (thing.type !== 'imagen' && thing.type !== 'gif') return svg(thing.type);
+  return picture(thing.entry!.source, thing.type);
+}
+
+/** Makes an element take dragged things (or files from outside). */
+export function dropTarget(node: HTMLElement, take: (keys: string[]) => void, folders = true) {
+  const takes = (e: DragEvent) => !!e.dataTransfer?.types.includes(DRAG_TYPE) && (folders || !e.dataTransfer.types.includes(FOLDER_DRAG));
+  node.addEventListener('dragover', e => {
+    if (!takes(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    node.classList.add('over');
+  });
+  node.addEventListener('dragleave', () => node.classList.remove('over'));
+  node.addEventListener('drop', e => {
+    node.classList.remove('over');
+    const data = takes(e) && e.dataTransfer!.getData(DRAG_TYPE);
+    if (!data) return;
+    e.preventDefault();
+    e.stopPropagation();
+    take(JSON.parse(data));
+  });
+}
+
+export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeState, act: HomeActions) {
+  const library = act.library(), session = act.session();
+  if (state.folder && !library.folders.includes(state.folder)) state.folder = null;
+  const settings = state.group === 'ajustes';
+  const group = GROUPS.find(g => g.id === state.group) ?? GROUPS[0];
+  const listed = settings ? [] : listThings(library, session, { type: null, folder: state.folder, query: state.query, sort: state.sort })
+    .filter(t => !group.types || group.types.includes(t.type));
+  const overview = !settings && state.view === 'grid' && !group.types && !state.folder && !state.query;
+  // A folded section keeps its things out of reach: nothing unseen can be picked or deleted.
+  const sections = SECTIONS.map(section => ({ ...section, mine: listed.filter(t => section.types.includes(t.type)) }))
+    .filter(section => section.mine.length)
+    .map(section => ({ ...section, open: !overview || unfolded().has(section.name) }));
+  // Each kind gets its own space on the board; the list keeps one order.
+  const things = state.view === 'list' ? listed : sections.flatMap(section => (section.open ? section.mine : []));
+  const keys = things.map(t => t.key);
+  for (const key of state.picked) if (!keys.includes(key)) state.picked.delete(key);
+  const everything = allThings(library, session);
+  const state_ = () => ({ library: act.library(), session: act.session() });
+  const move = (moving: string[], folder: string) => act.apply(moveThings(state_(), moving, folder, state.folder));
+
+  // ---- the side list ----
+  const show = (id: string) => { state.group = id; state.folder = null; state.picked.clear(); act.redraw(); };
+  const count = (types: ThingType[] | null) => everything.filter(t => !types || types.includes(t.type)).length;
+  const groups = GROUPS.filter(g => g.id !== 'audio' || count(g.types)).map(g => {
+    const dot = el('i');
+    dot.style.setProperty('--c', g.color);
+    const b = el('button', { className: 'side', 'aria-pressed': state.group === g.id }, dot, el('span', { textContent: g.label }), el('small', { textContent: String(count(g.types)) }));
+    b.onclick = () => show(g.id);
+    return b;
+  });
+  const gear = el('button', { className: 'side settings', 'aria-pressed': settings, title: 'Ajustes' });
+  gear.innerHTML = GEAR;
+  gear.append(el('span', { textContent: 'Ajustes' }));
+  gear.onclick = () => show('ajustes');
+  const nav = el('nav', { className: 'sidebar', 'aria-label': 'Tipos' }, ...groups, gear);
+
+  if (settings) {
+    const cards = THEMES.map(theme => {
+      const sample = el('i');
+      sample.style.background = theme.bg;
+      sample.style.setProperty('--p', theme.panel);
+      sample.style.setProperty('--a', theme.accent);
+      const card = el('button', { 'aria-pressed': act.theme() === theme.id }, sample, el('b', { textContent: theme.name }), el('small', { textContent: theme.note }));
+      card.onclick = () => act.setTheme(theme.id);
+      return card;
+    });
+    root.replaceChildren(nav, el('section', { className: 'browse' }, el('header', {}, el('h2', { textContent: 'Ajustes' })),
+      el('div', { className: 'things board' }, el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards), ...updatesPanel(act.updates(), act.version()))));
+    return;
+  }
+
+  // Dropping on "new folder" files the things into one.
+  const gather = (moving: string[]) => {
+    const next = groupThings(state_(), moving);
+    state.folder = null;
+    state.renaming = next.folder;
+    act.apply(next);
+  };
+  const folderCommands = (folder: string, label: HTMLElement): Command[] => [
+    { label: 'Renombrar', run: () => editName(label, folder, value => {
+      const next = value === null ? library : renameFolder(act.library(), folder, value);
+      if (next === library) return act.redraw();
+      const name = value!.trim().slice(0, 60);
+      if (state.folder === folder) state.folder = name;
+      act.apply({ library: next, session: refileCanvases(act.session(), folder, name) });
+    }) },
+    { label: 'Eliminar carpeta', danger: true, confirm: 'Confirmar (lo de adentro va a General)', run: () => act.apply({ library: removeFolder(act.library(), folder), session: refileCanvases(act.session(), folder, 'General') }) },
+  ];
+
+  // ---- the things ----
+  const picked = (key: string) => (state.picked.has(key) ? [...state.picked] : [key]);
+  const paint = () => nodes.forEach((n, i) => n.setAttribute('aria-selected', String(state.picked.has(keys[i]))));
+  const pick = (key: string, e: MouseEvent | KeyboardEvent) => {
+    if (e.shiftKey && state.anchor && keys.includes(state.anchor)) {
+      const [a, b] = [keys.indexOf(state.anchor), keys.indexOf(key)].sort((x, y) => x - y);
+      state.picked = new Set(keys.slice(a, b + 1));
+    } else if (e.ctrlKey || e.metaKey) {
+      if (!state.picked.delete(key)) state.picked.add(key);
+      state.anchor = key;
+    } else { state.picked = new Set([key]); state.anchor = key; }
+    paint();
+  };
+
+  const commands = (thing: Thing, label: HTMLElement): Command[] => {
+    const moving = picked(thing.key), many = moving.length > 1;
+    return [
+      { label: 'Abrir', keys: 'Enter', disabled: many, run: () => act.open(thing, keys) },
+      { label: 'Renombrar', keys: 'F2', disabled: many, run: () => editName(label, thing.name, value => (value === null ? act.redraw() : act.rename(thing, value))) },
+      { label: 'Poner en canvas', sub: [
+        { label: 'Canvas nuevo', run: () => act.send(moving, 'new') },
+        null,
+        ...[...act.session().tabs, ...act.session().closed].map(t => ({ label: t.name, run: () => act.send(moving, t.id) })),
+      ] },
+      { label: 'Mover a carpeta', sub: act.library().folders.map(f => ({ label: f, run: () => move(moving, f) })) },
+      { label: 'Agrupar en carpeta nueva', keys: 'Ctrl+G', run: () => { const next = groupThings(state_(), moving); state.renaming = next.folder; act.apply(next); } },
+      ...(thing.tab && !many ? [{ label: 'Duplicar', run: () => act.duplicate(thing.tab!.id) }] : []),
+      null,
+      { label: many ? `Eliminar (${moving.length})` : 'Eliminar', keys: 'Supr', danger: true, confirm: 'Confirmar: eliminar', run: () => act.remove(moving) },
+    ];
+  };
+
+  const nodes = things.map(thing => {
+    const name = el('span', { className: 'name', textContent: thing.name });
+    const big = state.view === 'grid';
+    const node: HTMLElement = el(big ? 'figure' : 'div', { className: `thing ${thing.type}`, draggable: true, tabIndex: 0, role: 'option', 'aria-selected': state.picked.has(thing.key), 'aria-label': thing.name },
+      el('div', { className: 'look' }, preview(thing, act, big)), name,
+      ...(big ? [] : [el('span', { textContent: TYPE_NAMES[thing.type] }), el('span', { textContent: thing.folder }), el('span', { textContent: ago(thing.date) })]));
+    node.onclick = e => pick(thing.key, e);
+    node.ondblclick = () => act.open(thing, keys);
+    node.oncontextmenu = e => {
+      e.preventDefault();
+      if (!state.picked.has(thing.key)) pick(thing.key, e);
+      showMenu(menu, e.clientX, e.clientY, commands(thing, name));
+    };
+    node.onkeydown = e => {
+      if (e.target !== node) return;
+      if (e.key === 'Enter') act.open(thing, keys);
+      else if (e.key === 'F2') editName(name, thing.name, value => (value === null ? act.redraw() : act.rename(thing, value)));
+      else if (e.key === 'Delete') showMenu(menu, node.getBoundingClientRect().left + 40, node.getBoundingClientRect().bottom, commands(thing, name).slice(-1));
+      else if (e.key === ' ') { e.preventDefault(); pick(thing.key, e); }
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const next = nodes[keys.indexOf(thing.key) + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1)];
+        if (next) { next.focus(); pick(keys[nodes.indexOf(next)], e); }
+      } else if (e.ctrlKey && e.key.toLowerCase() === 'a') { e.preventDefault(); state.picked = new Set(keys); paint(); }
+      else if (e.ctrlKey && e.key.toLowerCase() === 'g' && state.picked.size) { e.preventDefault(); const next = groupThings(state_(), [...state.picked]); state.renaming = next.folder; act.apply(next); }
+    };
+    node.ondragstart = e => {
+      if (!state.picked.has(thing.key)) pick(thing.key, e);
+      e.dataTransfer!.setData(DRAG_TYPE, JSON.stringify(picked(thing.key)));
+      e.dataTransfer!.effectAllowed = 'all';
+    };
+    // Onto a canvas: put it there. Onto anything else: the two share a new folder.
+    dropTarget(node, moving => {
+      if (moving.includes(thing.key)) return;
+      if (thing.tab && !moving.some(k => k.startsWith('c:'))) return act.send(moving, thing.tab.id);
+      const next = groupThings(state_(), [thing.key, ...moving]);
+      state.renaming = next.folder;
+      act.apply(next);
+    }, !!thing.tab);
+    return node;
+  });
+
+  // ---- toolbar ----
+  const button = (label: string, run: () => void, primary = false) => { const b = el('button', { className: primary ? 'tool primary' : 'tool', textContent: label }); b.onclick = run; return b; };
+  const filter = el('input', { id: 'filter', placeholder: 'Filtrar', value: state.query, 'aria-label': 'Filtrar' });
+  filter.oninput = () => { state.query = filter.value; act.redraw(); root.querySelector<HTMLInputElement>('#filter')!.focus(); };
+  const sort = el('select', { 'aria-label': 'Ordenar' }, el('option', { value: 'date', textContent: 'Recientes' }), el('option', { value: 'name', textContent: 'Nombre' }), el('option', { value: 'type', textContent: 'Tipo' }));
+  sort.value = state.sort;
+  sort.onchange = () => { state.sort = sort.value as HomeState['sort']; act.redraw(); };
+  const view = button(state.view === 'list' ? 'Cuadricula' : 'Lista', () => { state.view = state.view === 'list' ? 'grid' : 'list'; act.redraw(); });
+
+  // ---- folders as big tiles ----
+  const open = (folder: string | null) => { state.folder = folder; state.group = 'todo'; state.picked.clear(); act.redraw(); };
+  const labels = new Map<string, HTMLElement>();
+  const tile = (folder: string) => {
+    const inside = everything.filter(t => t.folder === folder);
+    const shots = inside.filter(t => t.entry && (t.type === 'imagen' || t.type === 'gif')).slice(0, 4);
+    const label = el('b', { textContent: folder });
+    labels.set(folder, label);
+    const node = el('button', { className: `folder n${shots.length}`, draggable: true, 'aria-label': `Carpeta ${folder}` },
+      el('span', { className: 'collage' }, ...(shots.length ? shots.map(t => picture(t.entry!.source, t.type)) : [svg('carpeta')])),
+      el('span', { className: 'title' }, label, el('small', { textContent: `${inside.length}` })));
+    node.style.setProperty('--c', hue(folder));
+    node.onclick = () => open(folder);
+    if (folder !== 'General') node.oncontextmenu = e => {
+      e.preventDefault();
+      showMenu(menu, e.clientX, e.clientY, folderCommands(folder, label));
+    };
+    node.ondragstart = e => {
+      e.dataTransfer!.setData(DRAG_TYPE, JSON.stringify(inside.map(t => t.key)));
+      e.dataTransfer!.setData(FOLDER_DRAG, folder);
+    };
+    dropTarget(node, moving => move(moving, folder), false);
+    return node;
+  };
+  const addName = el('b', { textContent: 'Carpeta nueva' });
+  const addTile = el('button', { className: 'folder add' }, el('span', { className: 'collage', textContent: '+' }), el('span', { className: 'title' }, addName, el('small', { textContent: 'o suelta algo aqui' })));
+  addTile.onclick = () => editName(addName, '', value => {
+    if (!value?.trim()) return act.redraw();
+    act.apply({ library: addFolder(act.library(), value), session: act.session() });
+  });
+  dropTarget(addTile, gather, false);
+
+  // ---- the last canvas, big ----
+  const hero = () => {
+    const last = [...session.tabs, ...session.closed].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0];
+    if (!last) return null;
+    const canvas = el('canvas', { width: 1200, height: 360 });
+    void act.board(last.id).then(board => drawThumbnail(canvas, board, act.library()));
+    const node = el('button', { className: 'hero', 'aria-label': `Abrir ${last.name}` }, canvas,
+      el('span', {}, el('b', { textContent: last.name }), el('small', { textContent: last.updated ? `Sigue donde quedaste, ${ago(last.updated)}` : 'Sigue donde quedaste' })));
+    node.onclick = () => act.open(everything.find(t => t.key === `c:${last.id}`)!, keys);
+    dropTarget(node, moving => act.send(moving, last.id), true);
+    return node;
+  };
+
+  // ---- sections that fold ----
+  const mini = (thing: Thing) => {
+    const box = el('span', { className: `mini ${thing.type}` });
+    if (thing.tab) {
+      const canvas = el('canvas', { width: 76, height: 76 });
+      void act.board(thing.tab.id).then(board => drawThumbnail(canvas, board, act.library()));
+      box.append(canvas);
+    } else if (thing.note) box.textContent = thing.note.text.slice(0, 60);
+    else box.append(preview(thing, act, false));
+    return box;
+  };
+  const section = (name: string, color: string, total: number, on: boolean, minis: () => Node[], body: () => HTMLElement) => {
+    const dot = el('i');
+    dot.style.setProperty('--c', color);
+    const head = el('button', { className: 'fold', 'aria-expanded': on }, el('h3', {}, dot, name, el('small', { textContent: String(total) })),
+      ...(on ? [] : [el('span', { className: 'minis' }, ...minis())]));
+    head.insertAdjacentHTML('beforeend', CHEVRON);
+    head.disabled = !overview;
+    head.onclick = () => { setUnfolded(name, !on); act.redraw(); };
+    return el('section', {}, head, ...(on ? [el('div', { className: 'fold-body' }, body())] : []));
+  };
+
+  const title = state.folder ?? group.label;
+  const list = el('div', { className: `things ${state.view === 'list' ? 'list' : 'board'}`, role: 'listbox', 'aria-label': title, 'aria-multiselectable': 'true' });
+  if (state.view === 'list') {
+    if (things.length) list.append(el('div', { className: 'head' }, el('span'), ...['Nombre', 'Tipo', 'Carpeta', 'Cambiado'].map(t => el('span', { textContent: t }))));
+    list.append(...nodes);
+  } else {
+    if (overview) {
+      const big = hero();
+      if (big) list.append(big);
+      // A folder just made has to be in view to be named.
+      if (state.renaming) setUnfolded('Carpetas', true);
+      list.append(section('Carpetas', '#b7a4f7', library.folders.length, unfolded().has('Carpetas'),
+        () => library.folders.slice(0, 4).map(folder => { const m = el('span', { className: 'mini' }, svg('carpeta')); m.style.color = hue(folder); return m; }),
+        () => el('div', { className: 'folders-row' }, ...library.folders.map(tile), addTile)));
+    }
+    for (const { name, color, shape, mine, open: on } of sections) {
+      const body = () => el('div', { className: shape === 'feed' ? 'feed' : `cards ${shape}` }, ...nodes.filter((_, i) => mine.includes(things[i])));
+      list.append(section(name, color, mine.length, on, () => mine.slice(0, 4).map(mini), body));
+    }
+    // Things settle in one after another when the view changes, not on every redraw.
+    const view = `${state.group}|${state.folder}`;
+    if (root.dataset.view !== view) {
+      root.dataset.view = view;
+      list.classList.add('enter');
+      nodes.slice(0, 24).forEach((n, i) => n.style.setProperty('--n', String(i)));
+    }
+  }
+  if (!listed.length) list.append(el('p', { className: 'muted', textContent: 'Nada por aqui. Arrastra o pega archivos, o crea una nota.' }));
+  list.onclick = e => { if (e.target === list) { state.picked.clear(); paint(); } };
+  list.oncontextmenu = e => {
+    if ((e.target as Element).closest('.thing')) return;
+    e.preventDefault();
+    showMenu(menu, e.clientX, e.clientY, [
+      { label: 'Canvas nuevo', keys: 'Ctrl+T', run: act.newCanvas },
+      { label: 'Nota rapida', keys: 'N', run: act.newNote },
+      { label: 'Importar archivos…', keys: 'Ctrl+O', run: act.importFiles },
+    ]);
+  };
+
+  const scroll = root.querySelector('.things')?.scrollTop ?? 0;
+  root.replaceChildren(
+    nav,
+    el('section', { className: 'browse' },
+      el('header', {}, ...(state.folder ? [button('← Todo', () => open(null))] : []), el('h2', { textContent: title }), el('small', { textContent: `${listed.length}` }), el('span', { className: 'grow' }),
+        button('+ Canvas', act.newCanvas, true), button('+ Nota', act.newNote), button('Importar', act.importFiles), sort, view, filter),
+      list));
+  list.scrollTop = scroll;
+  // A folder just made by dropping is named right away.
+  if (state.renaming) {
+    const made = state.renaming;
+    state.renaming = '';
+    const label = labels.get(made);
+    if (label) editName(label, made, value => {
+      const next = value === null ? act.library() : renameFolder(act.library(), made, value);
+      if (next === act.library()) return act.redraw();
+      act.apply({ library: next, session: refileCanvases(act.session(), made, value!.trim().slice(0, 60)) });
+    });
+  }
+}

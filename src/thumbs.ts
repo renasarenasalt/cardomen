@@ -1,0 +1,82 @@
+import type { Source } from './board';
+import { extOf, ICONS, isPicture, kindOf, MIME } from './media';
+import { readImage, readThumb, saveThumb, sourceKey } from './store';
+
+const SIZE = 480;
+const small = new Map<string, Promise<string>>();
+const full = new Map<string, Promise<string>>(); // the last few originals
+
+const decode = async (url: string) => {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+};
+
+const KIND_COLORS: Record<string, string> = { video: '#ff7a5c', audio: '#b18cff', pdf: '#ff5d5d' };
+
+/** Files that are not pictures show their kind instead. */
+function badge(kind: string): Blob {
+  return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -8 48 40" width="240" height="200"><rect x="-12" y="-8" width="48" height="40" fill="#0d0e10"/><path d="${ICONS[kind]}" fill="none" stroke="${KIND_COLORS[kind] ?? '#f4f5f7'}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`], { type: 'image/svg+xml' });
+}
+
+async function shrink(source: Source): Promise<Blob> {
+  if (!isPicture(source)) return badge(kindOf(source));
+  const key = sourceKey(source);
+  const stored = await readThumb(encodeURIComponent(key)).catch(() => null);
+  if (stored?.size) return stored;
+  const original = await readImage(source);
+  // A still copy would stop an animation, so GIFs stay as they are.
+  if ((await original.slice(0, 4).text()) === 'GIF8') return original;
+  const url = URL.createObjectURL(original);
+  try {
+    const img = await decode(url);
+    const scale = SIZE / Math.max(img.naturalWidth, img.naturalHeight);
+    if (scale >= 1) return original;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/webp', 0.85));
+    if (!blob) return original;
+    await saveThumb(key, blob).catch(() => {});
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** An object URL for the small copy of a picture. */
+export function thumbUrl(source: Source): Promise<string> {
+  const key = sourceKey(source);
+  let url = small.get(key);
+  if (!url) {
+    url = shrink(source).then(blob => URL.createObjectURL(blob));
+    url.catch(() => small.delete(key));
+    small.set(key, url);
+  }
+  return url;
+}
+
+/** An object URL for the original; older ones are released. */
+export function fullUrl(source: Source): Promise<string> {
+  const key = sourceKey(source);
+  let url = full.get(key);
+  if (!url) {
+    // Players and the PDF viewer go by the type, which a stored file does not carry.
+    const type = source.kind === 'file' ? MIME[extOf(source.name) ?? ''] : undefined;
+    url = readImage(source).then(blob => URL.createObjectURL(type ? new Blob([blob], { type }) : blob));
+    url.catch(() => full.delete(key));
+    full.set(key, url);
+    const oldest = full.keys().next().value!;
+    if (full.size > 8) { full.get(oldest)!.then(URL.revokeObjectURL, () => {}); full.delete(oldest); }
+  }
+  return url;
+}
+
+export const loadImage = async (source: Source) => decode(await thumbUrl(source));
+
+/** The original, for reading its size and colors. Not kept in memory. */
+export async function withOriginal<T>(source: Source, use: (img: HTMLImageElement) => T): Promise<T> {
+  const url = URL.createObjectURL(await readImage(source));
+  try { return use(await decode(url)); }
+  finally { URL.revokeObjectURL(url); }
+}
