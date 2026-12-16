@@ -495,3 +495,7 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 .shoal{width:min(470px,60vw,52vh);animation:surface .8s ease-out}
 .shoal canvas{display:block;width:100%;aspect-ratio:420/320}
 @keyframes surface{from{opacity:0;transform:scale(.92)}}
+
+/* A play mark on videos in the grids. */
+.has-play{position:relative}
+.has-play::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;pointer-events:none;background:#0000008c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M13 10l13 7-13 7z' fill='%23fff'/%3E%3C/svg%3E")}

@@ -1,6 +1,7 @@
 /** The library beside the canvas: click or drag a picture onto it. */
 import { el } from '../dom';
 import { entryKey, listEntries, type Entry, type Library } from '../library';
+import { kindOf } from '../media';
 import { thumbUrl } from '../thumbs';
 import { KEYS_TYPE } from './library';
 
@@ -29,6 +30,7 @@ export function renderShelf(root: HTMLElement, act: ShelfActions) {
     const img = el('img', { alt: '', draggable: false });
     if (entry.w && entry.h) img.style.aspectRatio = `${entry.w} / ${entry.h}`;
     const tile = el('button', { draggable: true, title: entry.title || 'imagen', 'aria-label': `Poner en el canvas: ${entry.title || 'imagen'}` }, img);
+    if (kindOf(entry.source) === 'video') tile.classList.add('has-play');
     load.set(tile, () => void thumbUrl(entry.source).then(url => (img.src = url)).catch(() => (tile.textContent = 'No disponible')));
     tile.onclick = () => act.send(entry);
     tile.ondragstart = e => e.dataTransfer!.setData(KEYS_TYPE, JSON.stringify([`e:${entryKey(entry.source)}`]));

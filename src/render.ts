@@ -1,9 +1,13 @@
 import 'pixi.js/unsafe-eval'; // lets Pixi run under the window's strict CSP
+import 'pixi.js/gif';
+import { kindOf } from './media';
+import { loadPoster } from './thumbs';
+import { GifSource, GifSprite } from 'pixi.js/gif';
 import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { getStroke, getStrokePoints } from 'perfect-freehand';
 import { oneCap } from './outline';
 import type { Item, PixelData, ShapeData, Source, StrokeData } from './board';
-import { cardLines, type CardInfo, type CardItem } from './cards';
+import { cardLines, PLAY, type CardInfo, type CardItem } from './cards';
 import { gray } from './color';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
 import { isLine } from './shapes';
@@ -68,6 +72,25 @@ function shapeNode(s: ShapeData, labelled: boolean): Container {
   return node;
 }
 
+/** The video's still with a play button over it. */
+function videoNode(info: CardInfo, still: Texture): Container {
+  const node = new Container();
+  node.addChild(new Graphics().roundRect(0, 0, info.w, info.h, 12).fill('#0d0e10'));
+  const picture = new Sprite(still);
+  const fit = Math.min(info.w / still.width, info.h / still.height);
+  picture.setSize(still.width * fit, still.height * fit);
+  picture.position.set((info.w - picture.width) / 2, (info.h - picture.height) / 2);
+  const mask = new Graphics().roundRect(0, 0, info.w, info.h, 12).fill('#ffffff');
+  picture.mask = mask;
+  const x = info.w / 2, y = info.h / 2;
+  node.addChild(picture, mask, new Graphics().circle(x, y, PLAY).fill({ color: '#000000', alpha: 0.55 })
+    .poly([x - 7, y - 11, x + 12, y, x - 7, y + 11]).fill('#ffffff'));
+  return node;
+}
+
+/** A GIF sprite shares its frames: passing destroy options would free them for every copy. */
+const drop = (node: Container) => (node instanceof GifSprite ? node.destroy() : node.destroy({ children: true }));
+
 function cardNode(info: CardInfo): Container {
   const node = new Container();
   node.addChild(new Graphics().roundRect(0, 0, info.w, info.h, 12).fill(info.background));
@@ -80,7 +103,9 @@ function cardNode(info: CardInfo): Container {
   return node;
 }
 
-export type Look = { mono: (item: Item) => boolean; card: (item: CardItem) => CardInfo };
+export type Look = { mono: (item: Item) => boolean; card: (item: CardItem) => CardInfo; source: (item: CardItem) => Source };
+
+const GIF_LIMIT = 25e6;
 
 export async function createRenderer(host: HTMLElement) {
   const app = new Application();
@@ -91,6 +116,7 @@ export async function createRenderer(host: HTMLElement) {
   const live = new Graphics();
   const nodes = new Map<string, Container>();
   const textures = new Map<string, Texture>();
+  const gifs = new Map<string, GifSource>(); // the ones that move
   const drawn = new Map<string, Item>(); // what each drawn node was made from
   const looks = new Map<string, string>(); // color mode and card text each node was drawn with
   const monochrome = new ColorMatrixFilter();
@@ -111,7 +137,23 @@ export async function createRenderer(host: HTMLElement) {
       const key = sourceKey(source);
       const known = textures.get(key);
       if (known) return known;
-      const url = URL.createObjectURL(await readImage(source));
+      if (kindOf(source) === 'video') {
+        const texture = Texture.from(await loadPoster(source));
+        textures.set(key, texture);
+        return texture;
+      }
+      const blob = await readImage(source);
+      // Every frame is kept in memory, so a huge GIF stays still.
+      if (blob.size <= GIF_LIMIT && (await blob.slice(0, 4).text()) === 'GIF8') {
+        try {
+          const gif = GifSource.from(await blob.arrayBuffer());
+          const texture = gif.textures[0] as Texture;
+          if (gif.totalFrames > 1) gifs.set(key, gif);
+          textures.set(key, texture);
+          return texture;
+        } catch { /* shown as a still below */ }
+      }
+      const url = URL.createObjectURL(blob);
       try {
         const img = new Image();
         img.src = url;
@@ -131,26 +173,30 @@ export async function createRenderer(host: HTMLElement) {
         hidden = marks.editing ?? null;
       }
       const ids = new Set(items.map(i => i.id));
-      for (const [id, node] of nodes) if (!ids.has(id)) { node.destroy({ children: true }); nodes.delete(id); drawn.delete(id); looks.delete(id); }
+      for (const [id, node] of nodes) if (!ids.has(id)) { drop(node); nodes.delete(id); drawn.delete(id); looks.delete(id); }
       items.forEach((item, index) => {
         let node = nodes.get(item.id);
-        const texture = item.kind === 'image' ? textures.get(sourceKey(item.source)) : undefined;
+        const info = item.kind === 'card' ? look?.card(item) : undefined;
+        const source = item.kind === 'image' ? item.source : item.kind === 'card' && item.card === 'video' ? look?.source(item) : undefined;
+        const texture = source ? textures.get(sourceKey(source)) : undefined;
         const broken = item.kind === 'image' && !texture && missing.has(sourceKey(item.source));
         const mono = look?.mono(item) ?? false;
-        const info = item.kind === 'card' ? look?.card(item) : undefined;
-        const signature = `${mono}${info ? JSON.stringify(info) : ''}`;
-        if (node && looks.get(item.id) !== signature) { node.destroy({ children: true }); node = undefined; }
+        const signature = `${mono}${info ? JSON.stringify(info) : ''}${info && texture ? 'still' : ''}`;
+        if (node && looks.get(item.id) !== signature) { drop(node); node = undefined; }
         // Swap the grey box for the picture once it arrives.
-        if (node && texture && !(node instanceof Sprite)) { node.destroy(); node = undefined; }
+        if (node && item.kind === 'image' && texture && !(node instanceof Sprite)) { node.destroy(); node = undefined; }
         // Anything drawn has to be drawn again when it changes.
-        if (node && item.kind !== 'image' && drawn.get(item.id) !== item) { node.destroy({ children: true }); node = undefined; }
+        if (node && item.kind !== 'image' && drawn.get(item.id) !== item) { drop(node); node = undefined; }
         if (!node) {
           const tone = <T extends { color: string; fill?: string }>(v: T): T => (mono ? { ...v, color: gray(v.color), fill: v.fill && gray(v.fill) } : v);
           if (item.kind === 'stroke') { const g = new Graphics(); drawStroke(g, tone(item)); node = g; }
           else if (item.kind === 'pixels') { const g = new Graphics(); drawPixels(g, tone(item)); node = g; }
           else if (item.kind === 'shape') node = shapeNode(tone(item), item.id !== hidden);
-          else if (item.kind === 'card') node = info ? cardNode(info) : new Container();
-          else if (texture) node = new Sprite(texture);
+          else if (item.kind === 'card') node = !info ? new Container() : texture ? videoNode(info, texture) : cardNode(info);
+          else if (texture) {
+            const gif = gifs.get(sourceKey(item.source));
+            node = gif ? new GifSprite({ source: gif }) : new Sprite(texture);
+          }
           else node = new Graphics().rect(0, 0, 100, 100).fill('#2a2d32');
           if (mono && item.kind === 'image') node.filters = [monochrome];
           drawn.set(item.id, item);

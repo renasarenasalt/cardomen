@@ -8,6 +8,7 @@ import { cardLines, type CardInfo } from './cards';
 export type PaintContext = {
   picture: (item: Extract<Item, { kind: 'image' }>) => CanvasImageSource | null;
   card: (item: Extract<Item, { kind: 'card' }>) => CardInfo;
+  still?: (item: Extract<Item, { kind: 'card' }>) => HTMLImageElement | null;
   mono?: (item: Item) => boolean;
 };
 
@@ -31,11 +32,21 @@ export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintCon
     g.beginPath();
     g.roundRect(0, 0, info.w, info.h, 12);
     g.fill();
-    g.textBaseline = 'top';
-    for (const line of cardLines(info)) {
-      g.font = `${line.bold ? '600 ' : ''}${line.size}px ${FONT}`;
-      g.fillStyle = tone(line.color);
-      g.fillText(line.text, line.x, line.y);
+    const still = env.still?.(item);
+    if (still) {
+      g.clip();
+      g.fillStyle = '#0d0e10';
+      g.fillRect(0, 0, info.w, info.h);
+      const fit = Math.min(info.w / still.naturalWidth, info.h / still.naturalHeight);
+      const w = still.naturalWidth * fit, h = still.naturalHeight * fit;
+      g.drawImage(still, (info.w - w) / 2, (info.h - h) / 2, w, h);
+    } else {
+      g.textBaseline = 'top';
+      for (const line of cardLines(info)) {
+        g.font = `${line.bold ? '600 ' : ''}${line.size}px ${FONT}`;
+        g.fillStyle = tone(line.color);
+        g.fillText(line.text, line.x, line.y);
+      }
     }
   } else if (item.kind === 'pixels') {
     g.fillStyle = tone(item.color);

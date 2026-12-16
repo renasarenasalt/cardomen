@@ -1,10 +1,11 @@
 /** Turns canvas items into a picture: for exports and for flattening. */
 import type { Item } from './board';
-import { cardInfo } from './cards';
+import { cardInfo, cardSource } from './cards';
 import type { Library } from './library';
 import { paintItem } from './paint';
 import { boundsOf, type Rect } from './select';
 import { readImage } from './store';
+import { loadPoster } from './thumbs';
 
 const MAX_SIDE = 8000, MAX_PIXELS = 32e6;
 
@@ -22,9 +23,11 @@ export async function renderItems(items: Item[], library: Library, opts: { backg
   // Originals, not thumbnails; each one is let go after it is painted.
   const pictures = new Map<string, ImageBitmap | null>();
   for (const i of items) if (i.kind === 'image') pictures.set(i.id, await readImage(i.source).then(b => createImageBitmap(b)).catch(() => null));
+  const stills = new Map<string, HTMLImageElement>();
+  for (const i of items) if (i.kind === 'card' && i.card === 'video') await loadPoster(cardSource(i, library)).then(p => stills.set(i.id, p), () => {});
   g.scale(canvas.width / region.w, canvas.height / region.h);
   g.translate(-region.x, -region.y);
-  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: opts.mono });
+  for (const item of items) paintItem(g, item, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), still: i => stills.get(i.id) ?? null, mono: opts.mono });
   pictures.forEach(p => p?.close());
   return { canvas, region };
 }

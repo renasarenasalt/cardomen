@@ -4,7 +4,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { addActivity } from './activity';
 import { Board, type CardData, type Item, type PixelData, type ShapeData, type Source, type StrokeData } from './board';
-import { CARD_SIZE, cardInfo, type CardItem } from './cards';
+import { CARD_SIZE, cardInfo, cardSource, pictureOf, PLAY, videoSize, type CardItem } from './cards';
 import { renderItems, toBlob } from './export';
 import { copies, textOf } from './clipboard';
 import { accepts, isPicture, kindOf } from './media';
@@ -31,7 +31,7 @@ import { draggedCapture } from './drop';
 import { setupSearch } from './searchbox';
 import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './select';
 import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
-import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc } from './store';
+import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
 import { removeBackground } from './background';
 import { createUpdates, type Updates } from './updates';
@@ -130,7 +130,7 @@ function scheduleSave() {
 }
 
 // ---- drawing the screen ----
-const look = { mono: (i: Item) => board.isMono(i), card: (i: CardItem) => cardInfo(i, library) };
+const look = { mono: (i: Item) => board.isMono(i), card: (i: CardItem) => cardInfo(i, library), source: (i: CardItem) => cardSource(i, library) };
 function refresh() {
   view.setCamera(camera);
   view.sync(board.visible(), selected, action?.type === 'marquee' ? action.rect : null, { highlight, editing: typing?.id }, look);
@@ -149,8 +149,8 @@ function refresh() {
 
 function loadTextures(b: Board) {
   for (const item of b.items) {
-    if (item.kind !== 'image') continue;
-    view.load(item.source).catch(() => view.markMissing(item.source)).finally(refresh);
+    const source = pictureOf(item, library);
+    if (source) view.load(source).catch(() => view.markMissing(source)).finally(refresh);
   }
 }
 
@@ -382,7 +382,7 @@ stage.addEventListener('pointermove', e => {
     } else if (action.type === 'rotate') board.update(action.from.id, { rot: rotationTo(action.from, world, e.shiftKey) });
     else {
       // Proportions are kept; Shift stretches freely.
-      const { x, y, w, h } = resizeFromCorner(action.from, action.corner, world, action.from.kind === 'image' ? !e.shiftKey : e.shiftKey);
+      const { x, y, w, h } = resizeFromCorner(action.from, action.corner, world, action.from.kind === 'image' || (action.from.kind === 'card' && action.from.card === 'video') ? !e.shiftKey : e.shiftKey);
       board.update(action.from.id, { x, y, w, h });
     }
   }
@@ -391,6 +391,12 @@ stage.addEventListener('pointermove', e => {
 
 function finish(e: PointerEvent) {
   if (e.pointerId !== activePointer) return;
+  // A click on a video's play button, without dragging, plays it.
+  if (action?.type === 'move' && !action.started && e.type === 'pointerup' && !e.shiftKey) {
+    const at = screenToWorld(camera, local(e)), item = hit(board.touchable(), at, 0);
+    if (item?.kind === 'card' && item.card === 'video'
+      && Math.hypot(at.x - item.x - item.w / 2, at.y - item.y - item.h / 2) <= PLAY * item.w / CARD_SIZE.video[0]) openCard(item);
+  }
   if (action?.type === 'draw') { board.addStroke(action.stroke); view.live.clear(); }
   if (action?.type === 'paint') { board.addPixels(action.data); view.live.clear(); }
   if (action?.type === 'shape') finishShape(action.data, action.start);
@@ -719,8 +725,8 @@ async function place(source: Source, at: Point, offset = 0, target = board) {
 }
 
 /** Notes and files that are not pictures go on the canvas as cards. */
-function placeCard(card: Pick<CardData, 'card' | 'ref' | 'title' | 'text'>, at: Point, offset = 0, target = board) {
-  const [w, h] = CARD_SIZE[card.card];
+function placeCard(card: Pick<CardData, 'card' | 'ref' | 'title' | 'text'>, at: Point, offset = 0, target = board, size: readonly [number, number] = CARD_SIZE[card.card]) {
+  const [w, h] = size;
   const world = screenToWorld(camera, at);
   target.addCard({ ...card, x: world.x - w / 2 + offset, y: world.y - h / 2 + offset, w, h });
   target.activity = addActivity(target.activity, world, 1000);
@@ -732,7 +738,9 @@ const noteCard = (n: Note) => ({ card: 'note' as const, ref: n.id, title: n.titl
 async function placeSource(source: Source, title: string, at: Point, offset = 0, target = board) {
   const kind = kindOf(source);
   if (kind === 'imagen' || kind === 'gif') return place(source, at, offset, target);
-  placeCard({ card: kind, ref: source.kind === 'file' ? source.name : source.url, title }, at, offset, target);
+  // A video takes its frame's shape; one that cannot be read stays a text card.
+  const still = kind === 'video' ? await view.load(source).catch(() => null) : null;
+  placeCard({ card: kind, ref: source.kind === 'file' ? source.name : source.url, title }, at, offset, target, still ? videoSize(still.width, still.height) : undefined);
 }
 
 async function addFiles(files: File[], at: Point) {
@@ -870,8 +878,7 @@ function newNote(at?: Point) {
 
 function openCard(item: CardItem) {
   if (item.card === 'note') return editNote(item.ref, item);
-  const entry = library.entries.find(e => entryKey(e.source) === item.ref);
-  openPlayer(item.title, item.card, fullUrl(entry?.source ?? { kind: 'file', name: item.ref }));
+  openPlayer(item.title, item.card, fullUrl(cardSource(item, library)));
 }
 
 // ---- screens ----
@@ -1073,11 +1080,12 @@ function syncNoteCards(id: string) {
 const arriving = new Set<string>();
 function loadArrived(target: Board) {
   for (const item of target.items) {
-    if (item.kind !== 'image') continue;
-    const key = item.source.kind === 'file' ? item.source.name : item.source.url;
+    const source = pictureOf(item, library);
+    if (!source) continue;
+    const key = sourceKey(source);
     if (arriving.has(key)) continue;
     arriving.add(key);
-    view.load(item.source).catch(() => { arriving.delete(key); view.markMissing(item.source); }).finally(refresh);
+    view.load(source).catch(() => { arriving.delete(key); view.markMissing(source); }).finally(refresh);
   }
 }
 

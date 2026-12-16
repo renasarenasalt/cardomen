@@ -108,7 +108,7 @@ function preview(thing: Thing, act: HomeActions, big: boolean): Node {
   }
   if (thing.note) return big ? el('p', { textContent: thing.note.text.slice(0, 220) }) : svg('nota');
   if (thing.palette) return el('span', { className: 'strip' }, ...thing.palette.colors.slice(0, big ? 12 : 4).map(c => { const i = el('i'); i.style.background = c; return i; }));
-  if (thing.type !== 'imagen' && thing.type !== 'gif') return svg(thing.type);
+  if (thing.type !== 'imagen' && thing.type !== 'gif' && thing.type !== 'video') return svg(thing.type);
   return picture(thing.entry!.source, thing.type);
 }
 

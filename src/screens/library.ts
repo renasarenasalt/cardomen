@@ -3,7 +3,7 @@ import {
   addFolder, annotate, entryKey, listEntries, moveEntries, removeEntries, removeFolder, renameFolder, type Entry, type Library,
 } from '../library';
 import { showMenu } from '../menu';
-import { isPicture } from '../media';
+import { isPicture, kindOf } from '../media';
 import { palette, type Family } from '../palette';
 import { thumbUrl, withOriginal } from '../thumbs';
 
@@ -148,6 +148,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
     const tile = el('figure', { tabIndex: 0, draggable: true, 'aria-label': entry.title || 'imagen', 'aria-selected': state.picked.has(key) }, img);
     // Keeps the tile's place while the picture is not loaded yet.
     if (entry.w && entry.h) img.style.aspectRatio = `${entry.w} / ${entry.h}`;
+    if (kindOf(entry.source) === 'video') tile.classList.add('has-play');
     loaders.set(tile, () => void thumbUrl(entry.source).then(url => (img.src = url)).catch(() => (tile.textContent = 'No disponible')));
     // Click selects, double click opens. Ctrl or Shift keeps the rest.
     tile.onclick = e => {

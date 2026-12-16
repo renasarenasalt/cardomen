@@ -1,6 +1,6 @@
 /** How notes and files that are not pictures look on a canvas. */
-import type { Item } from './board';
-import type { Library } from './library';
+import type { Item, Source } from './board';
+import { entryKey, type Library } from './library';
 
 export type CardItem = Extract<Item, { kind: 'card' }>;
 export type CardInfo = { title: string; body: string; label: string; accent: string; background: string; ink: string; soft: string; w: number; h: number };
@@ -9,10 +9,29 @@ const LABELS = { note: 'Nota', video: 'Video', audio: 'Audio', pdf: 'PDF' } as c
 const COLORS = { note: '#8a6a10', video: '#ff7a5c', audio: '#b18cff', pdf: '#ff5d5d' } as const;
 export const CARD_SIZE = { note: [240, 200], video: [260, 110], audio: [260, 110], pdf: [220, 120] } as const;
 
+/** The file a card stands for. */
+export const cardSource = (item: CardItem, library: Library): Source =>
+  library.entries.find(e => entryKey(e.source) === item.ref)?.source ?? { kind: 'file', name: item.ref };
+
+/** What must be loaded to draw an item, if anything. */
+export const pictureOf = (item: Item, library: Library): Source | null =>
+  item.kind === 'image' ? item.source : item.kind === 'card' && item.card === 'video' ? cardSource(item, library) : null;
+
+/** A video card takes the shape of its video, inside a 300 square. */
+export function videoSize(width: number, height: number): [number, number] {
+  const k = 300 / Math.max(width, height);
+  return [Math.round(width * k), Math.round(height * k)];
+}
+
+/** Where the play button sits, in the card's own units. */
+export const PLAY = 26;
+
 /** A note shows what the library says now; the copy on the card is the fallback. */
 export function cardInfo(item: CardItem, library: Library): CardInfo {
   const note = item.card === 'note' ? library.notes.find(n => n.id === item.ref) : undefined;
-  const [w, h] = CARD_SIZE[item.card];
+  const [w, base] = CARD_SIZE[item.card];
+  // A video card keeps its own shape, so its frame is never squashed.
+  const h = item.card === 'video' && item.w > 0 ? w * item.h / item.w : base;
   return {
     title: note ? note.title : item.title,
     body: note ? note.text : item.text ?? '',
