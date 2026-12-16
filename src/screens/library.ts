@@ -6,6 +6,7 @@ import { showMenu } from '../menu';
 import { isPicture, kindOf } from '../media';
 import { palette, type Family } from '../palette';
 import { thumbUrl, withOriginal } from '../thumbs';
+import { hue, sideButton } from './home';
 
 export type LibraryState = { folder: string | null; query: string; color: Family | null; picked: Set<string> };
 export const libraryState = (): LibraryState => ({ folder: null, query: '', color: null, picked: new Set() });
@@ -76,7 +77,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
   const chip = (folder: string | null) => {
     const count = listEntries(lib, folder).length;
     const label = el('span', { textContent: folder ?? 'Todo' });
-    const button = el('button', { className: 'chip', 'aria-pressed': state.folder === folder }, label, el('small', { textContent: String(count) }));
+    const button = sideButton(folder ? 'carpeta' : 'todo', folder ? hue(folder) : 'var(--text)', label, count, state.folder === folder);
     button.onclick = () => show(folder);
     const target = folder ?? lib.selected;
     button.ondragover = e => { e.preventDefault(); button.classList.add('over'); };
@@ -104,7 +105,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
     return button;
   };
 
-  const newFolder = el('button', { className: 'chip add', textContent: '+ Carpeta' });
+  const newFolder = el('button', { className: 'side add', textContent: '+ Carpeta' });
   newFolder.onclick = () => editName(newFolder, '', value => {
     if (!value?.trim()) return act.redraw();
     const next = addFolder(act.library(), value);
@@ -182,14 +183,14 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
   const scroll = root.querySelector('.tiles')?.scrollTop ?? 0;
   const grid = el('div', { className: 'tiles' }, el('div', { className: 'columns' }, ...tiles));
   root.replaceChildren(
-    el('div', { className: 'folders' }, chip(null), ...lib.folders.map(chip), newFolder),
-    el('div', { className: 'filters' },
-      el('h2', { textContent: state.folder ?? 'Todo' }),
-      el('small', { textContent: 'Arrastra o pega (Ctrl+V) para agregar. Doble clic: detalles.' }),
-      el('span', { className: 'grow' }), ...dots, filter),
-    ...(palettes.length ? [el('div', { className: 'palettes' }, ...palettes)] : []),
-    shown.length ? grid : el('p', { className: 'muted', textContent: 'No hay imagenes aqui.' }),
-    actions,
+    el('nav', { className: 'sidebar', 'aria-label': 'Carpetas' }, chip(null), el('h4', { textContent: 'Carpetas' }), ...lib.folders.map(chip), newFolder,
+      el('h4', { textContent: 'Color' }), el('div', { className: 'side-colors' }, ...dots)),
+    el('section', { className: 'browse' },
+      el('header', {}, el('h2', { textContent: state.folder ?? 'Todo' }), el('small', { textContent: String(shown.length), title: 'Arrastra o pega (Ctrl+V) para agregar. Doble clic: detalles.' }),
+        el('span', { className: 'grow' }), filter),
+      ...(palettes.length ? [el('div', { className: 'palettes' }, ...palettes)] : []),
+      shown.length ? grid : el('p', { className: 'muted', textContent: 'No hay imagenes aqui.' }),
+      actions),
   );
   grid.scrollTop = scroll;
   watcher?.disconnect();

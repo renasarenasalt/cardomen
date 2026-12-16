@@ -981,6 +981,7 @@ function redraw() {
     setTheme: id => useTheme(THEMES.find(t => t.id === id) ?? theme),
     updates: () => updates,
     version: () => version,
+    name: () => profile.name,
   });
   else if (screen === 'library') renderLibrary($('#library'), menu, shelf, {
     library: getLibrary, change: changeLibrary, redraw, save: scheduleSave, details: showDetails,

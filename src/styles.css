@@ -499,3 +499,41 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 /* A play mark on videos in the grids. */
 .has-play{position:relative}
 .has-play::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;pointer-events:none;background:#0000008c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M13 10l13 7-13 7z' fill='%23fff'/%3E%3C/svg%3E")}
+
+/* ---- Side lists sit on the frame; only the content is a panel ---- */
+#home:not([hidden]),#library:not([hidden]){display:flex;flex-direction:row;gap:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+.sidebar{width:208px;padding:8px 10px 6px 4px;gap:2px;border-right:0}
+.side{height:32px;gap:11px;flex:none}
+.side .mark{flex:none;display:grid;place-items:center;width:18px}
+.side .mark svg{width:17px;height:17px}
+.side small{color:var(--muted)}
+.sidebar h4{margin:14px 12px 4px;font-size:11px;font-weight:600;color:var(--muted)}
+.side-folders{display:flex;flex-direction:column;gap:2px}
+.side.add{color:var(--muted);padding-left:41px}
+.side.over{outline:1px dashed var(--accent)}
+.sidebar .rename{flex:none;width:100%}
+.side-colors{display:flex;flex-wrap:wrap;gap:8px;padding:2px 12px}
+.browse{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+#library .browse .tiles{flex:1;min-height:0;padding:16px 18px 0}
+#library .browse .palettes{padding:12px 18px 0}
+#library .browse>p{padding:0 18px}
+
+/* The banner on top of Inicio. */
+.cover{position:relative;display:flex;align-items:flex-end;min-height:168px;margin-bottom:18px;padding:22px 26px;border-radius:20px;overflow:hidden}
+.cover h1{margin:0;font:800 34px/1.15 Outfit,sans-serif;letter-spacing:-.02em}
+.cover p{margin:4px 0 0;font-size:14px}
+.cover.photo{color:#fff!important}
+.cover .rename{color:var(--text);height:32px;width:min(380px,100%)}
+.cover-edit{position:absolute;right:12px;top:12px;height:28px;padding:0 14px;border-radius:14px;background:#0006;color:#fff;font-size:12px;opacity:0;transition:opacity .15s}
+.cover-edit:hover{background:#0009}
+.cover:hover .cover-edit,.cover-edit:focus-visible{opacity:1}
+.hero{height:clamp(180px,30vh,300px)}
+
+/* Pictures as a feed: columns of equal width, every picture in its own shape. */
+.feed{display:block;columns:220px;column-gap:14px}
+.feed figure{display:block;break-inside:avoid;margin:0 0 14px}
+.feed figure .look{display:block;width:100%;height:auto;min-width:0;max-width:none;min-height:60px}
+.feed figure .look img{display:block;width:100%;height:auto;max-width:none}
+/* One kind at a time: the page's header already names it. */
+.things.board .fold:disabled { display: none; }
+.things.board section:has(> .fold:disabled) { border-top: 0; padding-top: 0; }

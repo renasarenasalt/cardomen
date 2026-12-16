@@ -3,6 +3,7 @@ export type Theme = { id: string; name: string; note: string; dark: boolean; fra
 
 export const THEMES: Theme[] = [
   { id: 'atardecer', name: 'Atardecer', note: 'Gris oscuro con los colores del pez', dark: true, frame: '#19181c', bg: '#1f1e22', panel: '#2b2a30', text: '#f4f1f6', muted: '#b0abb8', accent: '#f7b98f', grid: '#34323a', edge: '#6d6875' },
+  { id: 'grafito', name: 'Grafito', note: 'Grises neutros, sin tinte', dark: true, frame: '#141414', bg: '#1d1d1d', panel: '#262626', text: '#ececec', muted: '#9b9b9b', accent: '#d6d6d6', grid: '#2e2e2e', edge: '#3a3a3a' },
   { id: 'gris', name: 'Gris suave', note: 'Un tono más claro', dark: true, frame: '#242328', bg: '#2c2b31', panel: '#38363e', text: '#f4f1f6', muted: '#bab6c2', accent: '#f7b98f', grid: '#45434c', edge: '#77727f' },
   { id: 'oled', name: 'OLED', note: 'Negro puro', dark: true, frame: '#000000', bg: '#000000', panel: '#111114', text: '#f4f5f7', muted: '#959ba6', accent: '#f7b98f', grid: '#1d1d21', edge: '#4a4850' },
   { id: 'purgito', name: 'Purgito verde', note: 'El verde de antes', dark: true, frame: '#0c120d', bg: '#111a12', panel: '#1c2a1d', text: '#eff7ea', muted: '#9fb09c', accent: '#b8f36b', grid: '#24352a', edge: '#4d6650' },

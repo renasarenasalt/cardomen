@@ -10,6 +10,8 @@ import type { Updates } from '../updates';
 import { updatesPanel } from './updates-panel';
 import { drawThumbnail } from '../thumbnail';
 import { thumbUrl } from '../thumbs';
+import { loadCover, saveCover } from '../cover';
+import { coverBanner } from './cover';
 import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
 
 export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; picked: Set<string>; anchor: string; renaming: string };
@@ -33,17 +35,18 @@ export type HomeActions = {
   setTheme: (id: string) => void;
   updates: () => Updates | null;
   version: () => string;
+  name: () => string;
 };
 
 /** The side list: each entry is a group of kinds. */
-const GROUPS: { id: string; label: string; color: string; types: ThingType[] | null }[] = [
-  { id: 'todo', label: 'Todo', color: 'var(--text)', types: null },
-  { id: 'canvas', label: 'Canvas', color: '#f7b98f', types: ['canvas'] },
-  { id: 'notas', label: 'Notas', color: '#f2766a', types: ['nota'] },
-  { id: 'imagenes', label: 'Imágenes', color: '#f09fbd', types: ['imagen'] },
-  { id: 'videos', label: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'] },
-  { id: 'audio', label: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'] },
-  { id: 'paletas', label: 'Paletas', color: '#d8628a', types: ['paleta'] },
+const GROUPS: { id: string; label: string; icon: string; color: string; types: ThingType[] | null }[] = [
+  { id: 'todo', icon: 'todo', label: 'Todo', color: 'var(--text)', types: null },
+  { id: 'canvas', icon: 'canvas', label: 'Canvas', color: '#f7b98f', types: ['canvas'] },
+  { id: 'notas', icon: 'nota', label: 'Notas', color: '#f2766a', types: ['nota'] },
+  { id: 'imagenes', icon: 'imagen', label: 'Imágenes', color: '#f09fbd', types: ['imagen'] },
+  { id: 'videos', icon: 'video', label: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'] },
+  { id: 'audio', icon: 'audio', label: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'] },
+  { id: 'paletas', icon: 'paleta', label: 'Paletas', color: '#d8628a', types: ['paleta'] },
 ];
 
 /** How the board is laid out: which kinds sit together, and in what shape. */
@@ -77,7 +80,7 @@ const svg = (name: string) => { const s = el('span', { className: 'kind' }); s.d
 
 /** Every folder keeps the same color, taken from its name. */
 const HUES = ['#5aa9ff', '#ffd166', '#ff7ac8', '#4fd8c4', '#b18cff', '#ff7a5c', '#b8f36b'];
-const hue = (name: string) => HUES[[...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
+export const hue = (name: string) => HUES[[...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 
 /** Marks the drag of a whole folder: it can go to a canvas, but nothing here takes it in. */
 const FOLDER_DRAG = 'application/x-ref-folder';
@@ -92,8 +95,18 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
 }, { rootMargin: '600px' });
 const loads = new WeakMap<Element, () => void>();
 
-function picture(source: Source, kind: ThingType) {
+/** An entry of a side list: its icon in its color, its name and how many. */
+export function sideButton(glyph: string, color: string, label: HTMLElement, total: number | null, pressed: boolean) {
+  const mark = el('span', { className: 'mark' });
+  mark.innerHTML = icon(glyph);
+  mark.style.color = color;
+  return el('button', { className: 'side', 'aria-pressed': pressed }, mark, label, ...(total === null ? [] : [el('small', { textContent: String(total) })]));
+}
+
+function picture(source: Source, kind: ThingType, ratio?: number) {
   const img = el('img', { alt: '', draggable: false });
+  // Keeps the picture's place, in its own shape, while it loads.
+  if (ratio) img.style.aspectRatio = String(ratio);
   const load = () => void thumbUrl(source).then(url => (img.src = url)).catch(() => img.replaceWith(svg(kind)));
   if (near) { loads.set(img, load); near.observe(img); } else load();
   return img;
@@ -109,7 +122,8 @@ function preview(thing: Thing, act: HomeActions, big: boolean): Node {
   if (thing.note) return big ? el('p', { textContent: thing.note.text.slice(0, 220) }) : svg('nota');
   if (thing.palette) return el('span', { className: 'strip' }, ...thing.palette.colors.slice(0, big ? 12 : 4).map(c => { const i = el('i'); i.style.background = c; return i; }));
   if (thing.type !== 'imagen' && thing.type !== 'gif' && thing.type !== 'video') return svg(thing.type);
-  return picture(thing.entry!.source, thing.type);
+  const { w, h } = thing.entry!;
+  return picture(thing.entry!.source, thing.type, w && h ? w / h : undefined);
 }
 
 /** Makes an element take dragged things (or files from outside). */
@@ -156,9 +170,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   const show = (id: string) => { state.group = id; state.folder = null; state.picked.clear(); act.redraw(); };
   const count = (types: ThingType[] | null) => everything.filter(t => !types || types.includes(t.type)).length;
   const groups = GROUPS.filter(g => g.id !== 'audio' || count(g.types)).map(g => {
-    const dot = el('i');
-    dot.style.setProperty('--c', g.color);
-    const b = el('button', { className: 'side', 'aria-pressed': state.group === g.id }, dot, el('span', { textContent: g.label }), el('small', { textContent: String(count(g.types)) }));
+    const b = sideButton(g.icon, g.color, el('span', { textContent: g.label }), count(g.types), state.group === g.id && !state.folder);
     b.onclick = () => show(g.id);
     return b;
   });
@@ -166,9 +178,13 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   gear.innerHTML = GEAR;
   gear.append(el('span', { textContent: 'Ajustes' }));
   gear.onclick = () => show('ajustes');
-  const nav = el('nav', { className: 'sidebar', 'aria-label': 'Tipos' }, ...groups, gear);
+  const sideFolders = el('div', { className: 'side-folders' });
+  const nav = el('nav', { className: 'sidebar', 'aria-label': 'Tipos' }, ...groups, el('h4', { textContent: 'Carpetas' }), sideFolders, gear);
 
   if (settings) {
+    sideFolders.previousElementSibling!.remove();
+    const banner = el('input', { type: 'checkbox', checked: !loadCover().hidden });
+    banner.onchange = () => { saveCover({ ...loadCover(), hidden: !banner.checked }); act.redraw(); };
     const cards = THEMES.map(theme => {
       const sample = el('i');
       sample.style.background = theme.bg;
@@ -179,7 +195,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
       return card;
     });
     root.replaceChildren(nav, el('section', { className: 'browse' }, el('header', {}, el('h2', { textContent: 'Ajustes' })),
-      el('div', { className: 'things board' }, el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards), ...updatesPanel(act.updates(), act.version()))));
+      el('div', { className: 'things board' }, el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards), el('h3', { textContent: 'Inicio' }), el('label', { className: 'switch' }, banner, 'Mostrar la portada'), ...updatesPanel(act.updates(), act.version()))));
     return;
   }
 
@@ -200,6 +216,15 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
     }) },
     { label: 'Eliminar carpeta', danger: true, confirm: 'Confirmar (lo de adentro va a General)', run: () => act.apply({ library: removeFolder(act.library(), folder), session: refileCanvases(act.session(), folder, 'General') }) },
   ];
+
+  sideFolders.replaceChildren(...library.folders.map(folder => {
+    const label = el('span', { textContent: folder });
+    const b = sideButton('carpeta', hue(folder), label, everything.filter(t => t.folder === folder).length, state.folder === folder);
+    b.onclick = () => { state.folder = folder; state.group = 'todo'; state.picked.clear(); act.redraw(); };
+    if (folder !== 'General') b.oncontextmenu = e => { e.preventDefault(); showMenu(menu, e.clientX, e.clientY, folderCommands(folder, label)); };
+    dropTarget(b, moving => move(moving, folder), false);
+    return b;
+  }));
 
   // ---- the things ----
   const picked = (key: string) => (state.picked.has(key) ? [...state.picked] : [key]);
@@ -358,6 +383,11 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
     list.append(...nodes);
   } else {
     if (overview) {
+      const banner = coverBanner(menu, {
+        name: act.name, redraw: act.redraw,
+        pictures: moving => everything.filter(t => moving.includes(t.key) && t.entry).map(t => t.entry!.source),
+      });
+      if (banner) list.append(banner);
       const big = hero();
       if (big) list.append(big);
       // A folder just made has to be in view to be named.
@@ -382,12 +412,13 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   list.onclick = e => { if (e.target === list) { state.picked.clear(); paint(); } };
   list.oncontextmenu = e => {
     // Things and folders bring their own menu.
-    if ((e.target as Element).closest('.thing, .folder')) return;
+    if ((e.target as Element).closest('.thing, .folder, .cover')) return;
     e.preventDefault();
     showMenu(menu, e.clientX, e.clientY, [
       { label: 'Canvas nuevo', keys: 'Ctrl+T', run: act.newCanvas },
       { label: 'Nota rapida', keys: 'N', run: act.newNote },
       { label: 'Importar archivos…', keys: 'Ctrl+O', run: act.importFiles },
+      ...(loadCover().hidden ? [{ label: 'Mostrar portada', run: () => { saveCover({ ...loadCover(), hidden: false }); act.redraw(); } }] : []),
     ]);
   };
 
