@@ -469,7 +469,7 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 .themes b{font-size:14px}
 
 #logo svg{width:20px;height:18px;fill:url(#fish);stroke:none}
-:root[data-theme=lienzo] #logo svg{fill:#2f6f8f}
+:root[data-light] #logo svg{fill:#2f6f8f}
 .folder .title{flex-wrap:wrap;row-gap:0}
 
 /* Room between the themes and the updates block. */
@@ -477,7 +477,7 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 /* The name is set in Outfit; the C is the mark itself, sitting on the baseline. */
 .wordmark{display:flex;align-items:baseline;gap:2px;font:800 34px/1 Outfit,sans-serif;letter-spacing:-.02em}
 .wordmark .fish{height:.78em;width:.853em;flex:none;fill:url(#fish);stroke:none;transform:translateY(1px)}
-:root[data-theme=lienzo] .wordmark .fish{fill:#2f6f8f}
+:root[data-light] .wordmark .fish{fill:#2f6f8f}
 .about{display:flex;align-items:baseline;gap:14px;margin-bottom:14px}
 .about small,.update-note{color:var(--muted)}
 .update-note{margin:0}
@@ -583,7 +583,7 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 
 /* ---- The app's icon on the logo ---- */
 :root[data-app-icon=blanco] #logo svg,:root[data-app-icon=blanco] .wordmark .fish{fill:#fff}
-:root[data-app-icon=blanco][data-theme=lienzo] #logo svg,:root[data-app-icon=blanco][data-theme=lienzo] .wordmark .fish{fill:var(--text)}
+:root[data-app-icon=blanco][data-light] #logo svg,:root[data-app-icon=blanco][data-light] .wordmark .fish{fill:var(--text)}
 :root[data-app-icon=vivo] #logo svg,:root[data-app-icon=vivo] .wordmark .fish{fill:url(#fish-live)}
 
 /* ---- Icons in one color ---- */
