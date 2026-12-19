@@ -16,6 +16,8 @@ export type ShapeData = {
   shape: 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow' | 'text';
   x: number; y: number; w: number; h: number; color: string; size: number; font: number;
   text?: string; from?: string; to?: string; fill?: string;
+  /** How a free text is set; labels inside shapes keep the plain style. */
+  family?: string; bold?: boolean; italic?: boolean; align?: 'left' | 'center' | 'right';
 };
 /** A note or a file that is not a picture. `ref` is the note id or the file name. */
 export type CardData = { card: 'note' | 'video' | 'audio' | 'pdf'; ref: string; title: string; text?: string; x: number; y: number; w: number; h: number };

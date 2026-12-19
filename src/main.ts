@@ -17,6 +17,8 @@ import { closeModal, openList, openNote, openPlayer } from './modal';
 import { pdfFromJpeg } from './pdf';
 import { DRAG_TYPE, allThings, canvasIds, removeThings, type Thing } from './things';
 import { FONT } from './draw-shapes';
+import { fontCss, familyCss, savedText, saveText, type TextStyle } from './text-style';
+import { setupTextPanel } from './text-options';
 import { brushCells, linePixels, stamp, type Cell } from './pixels';
 import { renderShelf } from './screens/shelf';
 import { renderLayers } from './layers';
@@ -80,7 +82,7 @@ let board = new Board();
 let camera: Camera = { x: 0, y: 0, zoom: 1 };
 type Tool = 'move' | 'zone' | 'soft' | 'side' | 'bucket' | 'pen' | 'pixel' | 'erase' | 'pick' | ShapeData['shape'];
 let tool: Tool = 'pen';
-const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line', 'text'];
+const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line'];
 let highlight: string | undefined; // what an arrow end would stick to
 let typing: { id?: string; data?: ShapeData } | null = null;
 let color = barColors().find(c => c !== INK) ?? '#fedd00';
@@ -146,8 +148,30 @@ async function flush() {
   return saved;
 }
 let ready = false;
+/** Trash items already taken off the canvases. Sending a file to the trash removes it from every canvas. */
+const scrubbed = new Set<string>();
+async function scrubCanvases() {
+  const fresh = library.trash.filter(t => !scrubbed.has(t.id));
+  if (!fresh.length) return;
+  for (const t of fresh) scrubbed.add(t.id);
+  // A picture filed in two folders is still in the library after one of them lets go of it.
+  const kept = new Set(library.entries.map(e => entryKey(e.source)));
+  const files = new Set(fresh.flatMap(t => (t.kind === 'entry' && !kept.has(entryKey(t.entry.source)) ? [entryKey(t.entry.source)] : [])));
+  const notes = new Set(fresh.flatMap(t => (t.kind === 'note' ? [t.note.id] : [])));
+  if (!files.size && !notes.size) return;
+  for (const tab of [...session.tabs, ...session.closed]) {
+    const target = await openBoard(tab.id);
+    const gone = target.items.filter(i => (i.kind === 'image' && files.has(sourceKey(i.source)))
+      || (i.kind === 'card' && (i.card === 'note' ? notes.has(i.ref) : files.has(i.ref)))).map(i => i.id);
+    if (gone.length) target.remove(gone);
+  }
+  refresh();
+  scheduleSave();
+}
+
 function scheduleSave() {
   if (!ready) return;
+  void scrubCanvases();
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void flush(), 400);
 }
@@ -946,9 +970,11 @@ async function cutBackground() {
 }
 
 // ---- shapes and text ----
+let textStyle: TextStyle = savedText();
 const newShape = (shape: ShapeData['shape'], at: Point): ShapeData => ({
-  shape, x: at.x, y: at.y, w: 0, h: 0, color, font: 18 / camera.zoom,
+  shape, x: at.x, y: at.y, w: 0, h: 0, color, font: (shape === 'text' ? textStyle.size : 18) / camera.zoom,
   size: outlineFor(size) / camera.zoom,
+  ...(shape === 'text' ? { family: textStyle.family || undefined, bold: textStyle.bold || undefined, italic: textStyle.italic || undefined, align: textStyle.align } : {}),
 });
 
 function finishShape(data: ShapeData, start: Point) {
@@ -968,9 +994,9 @@ const label = $<HTMLTextAreaElement>('#label');
 const typed = () => (typing?.id ? (board.items.find(i => i.id === typing!.id) as Shape | undefined) : typing?.data);
 
 /** Size of the box that holds a free text. */
-function measure(text: string, font: number) {
+function measure(text: string, font: number, look: Partial<ShapeData> = {}) {
   const g = document.createElement('canvas').getContext('2d')!;
-  g.font = `${font}px ${FONT}`;
+  g.font = fontCss({ font, family: look.family, bold: look.bold, italic: look.italic });
   const lines = text.split('\n');
   return { w: Math.max(...lines.map(l => g.measureText(l).width)) + 12, h: lines.length * font * 1.25 + 4 };
 }
@@ -979,12 +1005,13 @@ function placeLabel() {
   const s = typed();
   if (!s) return;
   const font = s.font * camera.zoom;
-  const box = measure(label.value || ' ', font);
+  const box = measure(label.value || ' ', font, s);
   label.style.left = `${camera.x + (s.x + s.w / 2) * camera.zoom}px`;
   label.style.top = `${camera.y + (s.y + s.h / 2) * camera.zoom}px`;
   label.style.width = `${Math.max(box.w, 40)}px`;
   label.style.height = `${box.h}px`;
-  label.style.font = `${font}px/1.25 ${FONT}`;
+  label.style.font = `${s.italic ? 'italic ' : ''}${s.bold ? '700 ' : '400 '}${font}px/1.25 ${familyCss(s.family)}`;
+  label.style.textAlign = s.shape === 'text' ? s.align ?? 'center' : 'center';
   label.style.color = s.color;
 }
 
@@ -1008,7 +1035,7 @@ function commitLabel() {
     // A free text grows around its middle to fit what it says.
     const fit = (from: ShapeData) => {
       if (from.shape !== 'text') return {};
-      const box = measure(text, from.font);
+      const box = measure(text, from.font, from);
       return { x: from.w ? from.x + from.w / 2 - box.w / 2 : from.x - box.w / 2, y: from.h ? from.y + from.h / 2 - box.h / 2 : from.y - box.h / 2, ...box };
     };
     if (data) { if (text.trim()) board.addShape({ ...data, ...fit(data), text }); }
@@ -1032,6 +1059,50 @@ stage.addEventListener('dblclick', e => {
   else if (item?.kind === 'card') openCard(item);
   else if (!item) writeLabel(undefined, newShape('text', at));
 });
+
+
+// ---- text panel ----
+const textRoot = $('#text-options');
+/** Free texts the choices apply to: the one being typed, or those selected. */
+const textTargets = (): Shape[] => (typing ? [typed()].filter((s): s is Shape => !!s && s.shape === 'text')
+  : board.items.filter((i): i is Shape => i.kind === 'shape' && i.shape === 'text' && selected.has(i.id)));
+const textPanel = setupTextPanel(textRoot, {
+  style: () => {
+    const t = textTargets()[0];
+    return t ? { family: t.family ?? '', size: Math.round(t.font * camera.zoom), bold: !!t.bold, italic: !!t.italic, align: t.align ?? 'center' } : textStyle;
+  },
+  apply: patch => {
+    const targets = textTargets();
+    if (!targets.length || tool === 'text') { textStyle = { ...textStyle, ...patch }; saveText(textStyle); }
+    if (!targets.length) return textPanel.refresh();
+    const look = {
+      ...('family' in patch ? { family: patch.family || undefined } : {}),
+      ...('bold' in patch ? { bold: patch.bold || undefined } : {}),
+      ...('italic' in patch ? { italic: patch.italic || undefined } : {}),
+      ...('align' in patch ? { align: patch.align } : {}),
+      ...(patch.size ? { font: patch.size / camera.zoom } : {}),
+    };
+    if (!typing) board.checkpoint();
+    for (const t of targets) {
+      const next = { ...t, ...look };
+      const box = measure(t.text ?? ' ', next.font, next);
+      const fit = t.text ? { x: t.x + t.w / 2 - box.w / 2, y: t.y + t.h / 2 - box.h / 2, ...box } : {};
+      if (typing && !typing.id) Object.assign(typing.data!, look); // a new text is not on the board yet
+      else board.update(t.id, { ...look, ...fit });
+    }
+    if (typing) placeLabel();
+    refresh();
+    scheduleSave();
+    textPanel.refresh();
+  },
+});
+$('#text-tool').onclick = () => {
+  const open = textRoot.hidden;
+  // With a text selected the panel edits it; otherwise it picks the style of the next one.
+  if (tool !== 'text' && !textTargets().length) setTool('text');
+  textPanel.toggle(open);
+};
+addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#text-options, #text-tool')) textRoot.hidden = true; }, true);
 
 // ---- layers ----
 const layersPanel = $('#layers');
@@ -1723,6 +1794,7 @@ function setTool(next: Tool) {
   $('#shapes').setAttribute('aria-pressed', String(SHAPES.includes(next)));
   if (SHAPES.includes(next)) $('#shapes').innerHTML = $(`#shape-menu [data-tool="${next}"]`).innerHTML;
   $('#shape-menu').hidden = true;
+  if (next !== 'text') textRoot.hidden = true;
   stage.style.cursor = next === 'move' ? 'default' : 'crosshair';
   if (next !== 'move') selected = new Set();
   refresh();
@@ -2197,14 +2269,14 @@ addEventListener('paste', e => {
   if (files.length) return receive(files, pointer);
   if (screen === 'canvas' && text.trim()) {
     const words = text.trim().slice(0, 2000), at = screenToWorld(camera, pointer);
-    const shape = newShape('text', at), size = measure(words, shape.font);
+    const shape = newShape('text', at), size = measure(words, shape.font, shape);
     setTool('move');
     selected = new Set([board.addShape({ ...shape, ...size, x: at.x - size.w / 2, y: at.y - size.h / 2, text: words }).id]);
     refresh();
   }
 });
 
-all('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool as Tool)));
+all('[data-tool]').forEach(b => { if (b.id !== 'text-tool') b.onclick = () => setTool(b.dataset.tool as Tool); });
 $('#shapes').onclick = () => { $('#shape-menu').hidden = !$('#shape-menu').hidden; };
 addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#shape-menu, #shapes')) $('#shape-menu').hidden = true; }, true);
 const sizeSlider = $<HTMLInputElement>('#size');
@@ -2243,6 +2315,7 @@ async function restore() {
   await showTab();
   // Coming from the earlier version: what is already on the canvas goes into the library.
   if (firstLibrary) for (const item of [...board.items].reverse()) if (item.kind === 'image') library = addEntry(library, item.source);
+  for (const t of library.trash) scrubbed.add(t.id);
   ready = true;
   scheduleSave();
   $('#toggle-shelf').setAttribute('aria-pressed', String(shelfOpen));

@@ -1,6 +1,14 @@
 /** How notes and files that are not pictures look on a canvas. */
 import type { Item, Source } from './board';
 import { entryKey, type Library } from './library';
+import { savedTheme } from './theme';
+
+/** Blends two #rrggbb colors; `t` is how much of `b`. */
+const mix = (a: string, b: string, t: number) => {
+  const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+};
 
 export type CardItem = Extract<Item, { kind: 'card' }>;
 export type CardInfo = { title: string; body: string; label: string; accent: string; background: string; ink: string; soft: string; w: number; h: number };
@@ -29,6 +37,7 @@ export const PLAY = 26;
 /** A note shows what the library says now; the copy on the card is the fallback. */
 export function cardInfo(item: CardItem, library: Library): CardInfo {
   const note = item.card === 'note' ? library.notes.find(n => n.id === item.ref) : undefined;
+  const theme = savedTheme();
   const [w, base] = CARD_SIZE[item.card];
   // A video card keeps its own shape, so its frame is never squashed.
   const h = item.card === 'video' && item.w > 0 ? w * item.h / item.w : base;
@@ -36,10 +45,11 @@ export function cardInfo(item: CardItem, library: Library): CardInfo {
     title: note ? note.title : item.title,
     body: note ? note.text : item.text ?? '',
     label: LABELS[item.card],
-    accent: item.card === 'note' ? '#8a6a10' : COLORS[item.card],
-    background: item.card === 'note' ? '#ffe08a' : '#15171b',
-    ink: item.card === 'note' ? '#342a08' : '#f2f3f5',
-    soft: item.card === 'note' ? '#4d3f12' : '#c9cdd4',
+    // A note takes the colors of the theme in use.
+    accent: item.card === 'note' ? theme.accent : COLORS[item.card],
+    background: item.card === 'note' ? mix(theme.panel, theme.accent, 0.2) : '#15171b',
+    ink: item.card === 'note' ? theme.text : '#f2f3f5',
+    soft: item.card === 'note' ? theme.muted : '#c9cdd4',
     w, h,
   };
 }

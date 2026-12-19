@@ -15,6 +15,7 @@ import { paintItem } from './paint';
 import type { Ring } from './fill';
 import { dashes } from './zone';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
+import { familyCss } from './text-style';
 import { isLine } from './shapes';
 import { readImage, sourceKey } from './store';
 import { corners, rotateHandle } from './transform';
@@ -93,7 +94,7 @@ function shapeNode(s: ShapeData, labelled: boolean): Container {
   node.addChild(g);
   if (labelled && s.text) {
     const wrap = s.shape === 'rect' || s.shape === 'ellipse' || s.shape === 'diamond';
-    const text = new Text({ text: s.text, style: { fontFamily: FONT, fontSize: s.font, fill: s.color, align: 'center', lineHeight: s.font * 1.25, wordWrap: wrap, wordWrapWidth: Math.max(40, s.w - 16) } });
+    const text = new Text({ text: s.text, style: { fontFamily: familyCss(s.family), fontSize: s.font, fontWeight: s.bold ? '700' : '400', fontStyle: s.italic ? 'italic' : 'normal', fill: s.color, align: s.align ?? 'center', lineHeight: s.font * 1.25, wordWrap: wrap, wordWrapWidth: Math.max(40, s.w - 16) } });
     text.anchor.set(0.5);
     text.resolution = Math.min(4, devicePixelRatio * 2);
     const at = labelAt(s);
