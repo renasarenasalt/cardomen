@@ -13,7 +13,7 @@ const decode = async (url: string) => {
   return img;
 };
 
-const KIND_COLORS: Record<string, string> = { video: '#ff7a5c', audio: '#b18cff', pdf: '#ff5d5d' };
+const KIND_COLORS: Record<string, string> = { video: '#d98c72', audio: '#a695c9', pdf: '#c9776f' };
 
 /** Files that are not pictures show their kind instead. */
 function badge(kind: string): Blob {

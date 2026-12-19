@@ -14,7 +14,7 @@ export type CardItem = Extract<Item, { kind: 'card' }>;
 export type CardInfo = { title: string; body: string; label: string; accent: string; background: string; ink: string; soft: string; w: number; h: number };
 
 const LABELS = { note: 'Nota', video: 'Video', audio: 'Audio', pdf: 'PDF' } as const;
-const COLORS = { note: '#8a6a10', video: '#ff7a5c', audio: '#b18cff', pdf: '#ff5d5d' } as const;
+const COLORS = { note: '#8a6a10', video: '#d98c72', audio: '#a695c9', pdf: '#c9776f' } as const;
 export const CARD_SIZE = { note: [240, 200], video: [260, 110], audio: [260, 110], pdf: [220, 120] } as const;
 
 /** The file a card stands for. */

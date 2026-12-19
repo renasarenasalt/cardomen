@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--sys:#0a84ff;--ring:color-mix(in srgb,var(--sys) 55%,transparent);--h-sm:28px;--h-md:32px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--blur:blur(24px) saturate(1.4);--blur-s:blur(6px);--shadow-1:0 1px 2px #00000026;--shadow-2:0 0 0 .5px #00000040,0 4px 12px #00000033;--shadow-3:0 0 0 .5px #00000040,0 12px 32px #0000003d;--bg:#1f1e22;--panel:#2b2a30;--frame:#19181c;--text:#f4f1f6;--muted:#b0abb8;--accent:#f7b98f;--grid:#34323a;--edge:#6d6875;--line:color-mix(in srgb,var(--text) 9%,transparent);--soft:color-mix(in srgb,var(--text) 8%,transparent);--sel:color-mix(in srgb,var(--text) 80%,transparent);--float:color-mix(in srgb,var(--panel) 94%,transparent)}
+:root{color-scheme:dark;--tone:#d99a78;--on-tone:#26141a;--sys:var(--tone);--k-canvas:#d99a78;--k-nota:#d8bd7c;--k-imagen:#82a8cb;--k-gif:#c88aa9;--k-video:#d98c72;--k-audio:#a695c9;--k-pdf:#c9776f;--k-paleta:#79b6a7;--ring:color-mix(in srgb,var(--sys) 55%,transparent);--h-sm:28px;--h-md:32px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:16px;--blur:blur(24px) saturate(1.4);--blur-s:blur(6px);--shadow-1:0 1px 2px #00000026;--shadow-2:0 0 0 .5px #00000040,0 4px 12px #00000033;--shadow-3:0 0 0 .5px #00000040,0 12px 32px #0000003d;--bg:#1f1e22;--panel:#2b2a30;--frame:#19181c;--text:#f4f1f6;--muted:#b0abb8;--accent:#f7b98f;--grid:#34323a;--edge:#6d6875;--line:color-mix(in srgb,var(--text) 9%,transparent);--soft:color-mix(in srgb,var(--text) 8%,transparent);--sel:color-mix(in srgb,var(--text) 80%,transparent);--float:color-mix(in srgb,var(--panel) 94%,transparent)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;color:var(--text);font:13px "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;user-select:none}
 body{display:grid;grid-template-rows:46px minmax(0,1fr);background:var(--frame);box-shadow:inset 0 0 0 1px var(--edge)}
@@ -92,8 +92,8 @@ small,.muted{color:var(--muted);font-size:11px}
 
 /* Inicio: a list on the side, things in the middle. */
 #home{display:flex;border:1px solid var(--line)}
-[data-kind=canvas]{--c:#b8f36b}[data-kind=nota]{--c:#ffd166}[data-kind=imagen]{--c:#5aa9ff}[data-kind=gif]{--c:#ff7ac8}
-[data-kind=video]{--c:#ff7a5c}[data-kind=audio]{--c:#b18cff}[data-kind=pdf]{--c:#ff5d5d}[data-kind=paleta]{--c:#4fd8c4}
+[data-kind=canvas]{--c:var(--k-canvas)}[data-kind=nota]{--c:var(--k-nota)}[data-kind=imagen]{--c:var(--k-imagen)}[data-kind=gif]{--c:var(--k-gif)}
+[data-kind=video]{--c:var(--k-video)}[data-kind=audio]{--c:var(--k-audio)}[data-kind=pdf]{--c:var(--k-pdf)}[data-kind=paleta]{--c:var(--k-paleta)}
 .kind[data-kind]{color:var(--c,var(--text))}
 .kind{flex:none;width:18px;height:18px;display:grid;place-items:center;color:var(--muted)}
 .kind svg{width:16px;height:16px}
@@ -377,7 +377,7 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 .board .look canvas,.wide .look img{width:100%;height:100%;object-fit:cover;display:block}
 .board .look .kind,.board .look .kind svg{width:48px;height:48px}
 .board figure>.name{padding:0 4px;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.board figure.nota .look{background:#1a1608;border-color:#ffd16640}
+.board figure.nota .look{background:color-mix(in srgb,var(--k-nota) 12%,var(--panel));border-color:color-mix(in srgb,var(--k-nota) 35%,transparent)}
 .board .look p{margin:0;padding:14px;font-size:13px;line-height:1.5;color:#e9e2cf;align-self:start;justify-self:start;overflow:hidden;white-space:pre-wrap;user-select:none}
 .feed figure{position:relative;gap:0}
 .feed .look{border:0;min-height:120px;background:var(--panel)}
@@ -639,12 +639,12 @@ p.made{margin:0 0 12px;padding:0}
 
 #mode{position:relative;flex:none;display:flex;gap:0;padding:2px;margin-left:6px;border-radius:14px;background:color-mix(in srgb,var(--text) 5%,transparent)}
 #mode[hidden]{display:none}
-#mode::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:12px;background:#8DB600;transform:translateX(var(--at,0%));transition:transform .45s cubic-bezier(.34,1.7,.5,1),width .3s}
+#mode::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:12px;background:var(--tone);transform:translateX(var(--at,0%));transition:transform .45s cubic-bezier(.34,1.7,.5,1),width .3s}
 #mode:has([data-mode=pixel][aria-pressed=true])::before{--at:100%}
 #mode button{position:relative;z-index:1;height:24px;min-width:62px;padding:0 11px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:12.5px;transition:color .25s,transform .2s}
 #mode button:hover{color:var(--text)}
 #mode button:active{transform:scale(.94)}
-#mode button[aria-pressed=true]{color:#16200a;font-weight:600}
+#mode button[aria-pressed=true]{color:var(--on-tone);font-weight:600}
 @media (prefers-reduced-motion:reduce){#mode::before,#mode button{transition:none}}
 
 /* Slides: each piece arrives in turn, and the whole thing leaves the same way. */
@@ -657,14 +657,14 @@ p.made{margin:0 0 12px;padding:0}
 
 /* The tour: the screen dims around one spot and a card explains it. */
 #tour{position:fixed;inset:0;z-index:90}
-#tour .hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px #000a;outline:2px solid #8DB600;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
+#tour .hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px #000a;outline:2px solid var(--tone);transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
 .tour-card{position:fixed;width:300px;padding:16px 18px;background:var(--float);backdrop-filter:var(--blur);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-3);transition:left .25s ease,top .25s ease}
 .tour-card h2{margin:0 0 6px;font-size:16px}
 .tour-card p{margin:0 0 14px;color:var(--muted);line-height:1.45}
 .tour-card .row{display:flex;align-items:center;gap:8px}
 .tour-card .row small{flex:1;color:var(--muted);white-space:nowrap}
 .tour-card button{height:30px;padding:0 14px;border-radius:15px;border:0;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text)}
-.tour-card button.primary{background:#8DB600;color:#16200a;font-weight:600}
+.tour-card button.primary{background:var(--tone);color:var(--on-tone);font-weight:600}
 
 /* Animations off: nothing moves, nothing is calculated for show. */
 [data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation:none!important;transition:none!important}
@@ -674,15 +674,15 @@ p.made{margin:0 0 12px;padding:0}
 #news.leaving{animation:ghost-out .15s ease-in forwards}
 .news-card{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow-y:auto;padding:22px 26px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-3)}
 .news-card header{display:flex;align-items:baseline;gap:10px}
-.news-card header b{color:#8DB600}
+.news-card header b{color:var(--tone)}
 .news-card header small{color:var(--muted)}
 .news-card h2{margin:4px 0 12px;font-size:20px}
 .news-card ul{margin:0 0 14px;padding-left:18px;line-height:1.5}
 .news-card .note{padding-top:12px;border-top:1px solid var(--line);color:var(--muted);line-height:1.55}
 .news-card .note p{margin:0 0 10px}
 .news-card footer{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
-.news-card .sign svg{width:34px;height:auto;fill:#8DB600}
-.news-card footer button{margin-left:auto;height:32px;padding:0 20px;border:0;border-radius:16px;background:#8DB600;color:#16200a;font-weight:600}
+.news-card .sign svg{width:34px;height:auto;fill:var(--tone)}
+.news-card footer button{margin-left:auto;height:32px;padding:0 20px;border:0;border-radius:16px;background:var(--tone);color:var(--on-tone);font-weight:600}
 
 .cover-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cover .words{position:relative;flex:1;min-width:0}
@@ -695,14 +695,14 @@ p.made{margin:0 0 12px;padding:0}
 .todo-list li.done span{color:var(--muted);text-decoration:line-through}
 .todo-list .empty{color:var(--muted)}
 .todo-check{flex:none;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--edge);background:transparent;padding:0}
-.todo-check[aria-checked=true]{background:#8DB600;border-color:#8DB600;box-shadow:inset 0 0 0 3px var(--panel)}
+.todo-check[aria-checked=true]{background:var(--tone);border-color:var(--tone);box-shadow:inset 0 0 0 3px var(--panel)}
 .todo-del{flex:none;width:20px;height:20px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:11px;opacity:0}
 .todo-list li:hover .todo-del{opacity:1}
 .todo-new{height:30px;border-radius:15px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0 12px;outline:0;color:var(--text)}
-.todo-new:focus{border-color:#8DB600}
+.todo-new:focus{border-color:var(--tone)}
 @media (max-width:760px){.todo{display:none}}
 .cover .words h1{text-shadow:none}
-.field{display:flex;flex-direction:column;gap:4px;max-width:380px;margin:0 0 10px}.field span{color:var(--muted);font-size:12px}.field .who{height:34px;border-radius:17px;border:1px solid var(--line);background:var(--bg);padding:0 14px;color:var(--text);outline:0}.field .who:focus{border-color:#8DB600}
+.field{display:flex;flex-direction:column;gap:4px;max-width:380px;margin:0 0 10px}.field span{color:var(--muted);font-size:12px}.field .who{height:34px;border-radius:17px;border:1px solid var(--line);background:var(--bg);padding:0 14px;color:var(--text);outline:0}.field .who:focus{border-color:var(--tone)}
 
 /* The floating miniature window. */
 .mini-page{margin:0;overflow:hidden;background:#1b1a1e;user-select:none}
@@ -710,8 +710,8 @@ p.made{margin:0 0 12px;padding:0}
 .mini-page #img{max-width:100%;max-height:100%;pointer-events:none;transform-origin:center;will-change:transform}
 
 .confetti{position:fixed;inset:0;width:100%;height:100%;z-index:99;pointer-events:none}
-.news-card header .launch{padding:2px 10px;border-radius:10px;background:#8DB600;color:#16200a;font-size:12px;font-weight:700}
-.change.launch h3::after{content:'Estreno';margin-left:10px;padding:2px 10px;border-radius:10px;background:#8DB600;color:#16200a;font-size:12px}
+.news-card header .launch{padding:2px 10px;border-radius:10px;background:var(--tone);color:var(--on-tone);font-size:12px;font-weight:700}
+.change.launch h3::after{content:'Estreno';margin-left:10px;padding:2px 10px;border-radius:10px;background:var(--tone);color:var(--on-tone);font-size:12px}
 .change .party{height:28px;padding:0 14px;margin:2px 0 8px;border:0;border-radius:14px;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text)}
 .author{margin:18px 0 22px;padding:16px 20px;border-radius:14px;background:var(--panel);border:1px solid var(--line);line-height:1.55}
 .author h3{margin:0 0 8px}
@@ -757,19 +757,19 @@ body.desktop #query:focus{border-color:var(--sys);box-shadow:0 0 0 3px var(--rin
 body.desktop #bar,body.desktop #shape-menu{padding:4px}
 body.desktop #bar,body.desktop #shape-menu,body.desktop .actions{border-radius:var(--r-lg);border:var(--hair);background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:var(--blur);box-shadow:var(--shadow-3)}
 body.desktop #bar button,body.desktop #shape-menu button{border:0;border-radius:8px;width:var(--h-md);height:var(--h-md)}
-body.desktop #bar button[aria-pressed=true][data-tool]{background:var(--sys);color:#fff;box-shadow:none}
+body.desktop #bar button[aria-pressed=true][data-tool]{background:var(--sys);color:var(--on-tone);box-shadow:none}
 body.desktop .actions button,body.desktop .pair button,body.desktop .window footer button{height:var(--h-sm);border-radius:6px;padding:0 12px;background:color-mix(in srgb,var(--text) 12%,transparent);box-shadow:var(--lift)}
-body.desktop :is(button.primary,.window footer button.primary,.browse .tool.primary,.update-row .primary){background:var(--sys);color:#fff;font-weight:500;box-shadow:var(--shadow-1)}
+body.desktop :is(button.primary,.window footer button.primary,.browse .tool.primary,.update-row .primary){background:var(--sys);color:var(--on-tone);font-weight:500;box-shadow:var(--shadow-1)}
 body.desktop :is(button.primary,.browse .tool.primary,.update-row .primary):hover{filter:brightness(1.08);background:var(--sys)}
-body.desktop .tour-card button.primary{background:#8DB600;color:#16200a;font-weight:600}
+body.desktop .tour-card button.primary{background:var(--tone);color:var(--on-tone);font-weight:600}
 body.desktop #zoom{height:24px;border-radius:6px;background:color-mix(in srgb,var(--text) 10%,transparent)}
 body.desktop #notice{border-radius:10px;border:var(--hair);background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:var(--blur);box-shadow:var(--shadow-3)}
 
 /* Menus follow NSMenu: blurred, tight, accent-colored highlight. */
 body.desktop .menu{padding:4px;border-radius:10px;border:var(--hair);background:color-mix(in srgb,var(--panel) 70%,transparent);backdrop-filter:var(--blur);box-shadow:var(--shadow-3);animation:pop .1s ease-out;transform-origin:top left}
 body.desktop .menu button{padding:4px 10px;border-radius:var(--r-sm);line-height:18px}
-body.desktop .menu button:hover,body.desktop .menu button:focus-visible{background:var(--sys);color:#fff;outline:0}
-body.desktop .menu button:hover kbd{color:#ffffffc0}
+body.desktop .menu button:hover,body.desktop .menu button:focus-visible{background:var(--sys);color:var(--on-tone);outline:0}
+body.desktop .menu button:hover kbd{color:color-mix(in srgb,var(--on-tone) 75%,transparent)}
 body.desktop .menu hr{margin:4px 8px;border-top:var(--hair)}
 body.desktop .menu .danger:hover{background:#ff453a;color:#fff}
 @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
@@ -949,7 +949,7 @@ body.mac #text-options button{border-radius:6px}
 /* The chosen thing is tinted glass, not a flat fill. */
 :root[data-platform=macos]:not([data-lite=true]) body.desktop #bar button[aria-pressed=true][data-tool]{background:linear-gradient(180deg,color-mix(in srgb,var(--sys) 62%,#fff),var(--sys));box-shadow:inset 0 .5px 0 #ffffffb3,inset 0 0 0 .5px #ffffff40,0 1px 4px color-mix(in srgb,var(--sys) 55%,transparent)}
 :root[data-platform=macos]:not([data-lite=true]) body.desktop :is(button.primary,.window footer button.primary,.browse .tool.primary,.update-row .primary){background:linear-gradient(180deg,color-mix(in srgb,var(--sys) 62%,#fff),var(--sys));box-shadow:inset 0 .5px 0 #ffffffb3,inset 0 0 0 .5px #ffffff40,0 1px 4px color-mix(in srgb,var(--sys) 55%,transparent)}
-:root[data-platform=macos]:not([data-lite=true]) body.desktop .tour-card button.primary{background:linear-gradient(180deg,#b6e03a,#8DB600)}
+:root[data-platform=macos]:not([data-lite=true]) body.desktop .tour-card button.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 78%,#fff),var(--tone))}
 
 /* ---- Windows: the system already draws the window's edge and rounds its corners, so the app adds no second line. ---- */
 :root[data-platform=windows] body{box-shadow:none}
@@ -962,3 +962,12 @@ body.mac #text-options button{border-radius:6px}
 
 /* ---- macOS: the bar and its menus are liquid glass, clear enough to see the canvas through ---- */
 :root[data-platform=macos]:not([data-lite=true]) body.desktop :is(#bar,#shape-menu,.actions){background:linear-gradient(180deg,#ffffff24,#ffffff08) , color-mix(in srgb,var(--panel) 30%,transparent);backdrop-filter:blur(30px) saturate(2.1) brightness(1.08);-webkit-backdrop-filter:blur(30px) saturate(2.1) brightness(1.08);box-shadow:inset 0 .5px 0 #ffffff8c,inset 0 0 0 .5px #ffffff2b,inset 0 -.5px 0 #00000033,0 10px 30px #00000052}
+
+/* ---- The picked row of a side list follows the system: Mac fills it, Windows marks it with a bar ---- */
+:root[data-platform=macos] .side[aria-pressed=true]{border-color:transparent;background:color-mix(in srgb,var(--text) 13%,transparent);box-shadow:inset 0 .5px 0 #ffffff1f}
+:root[data-platform=windows] .side[aria-pressed=true]{border-color:transparent;background:color-mix(in srgb,var(--text) 9%,transparent);position:relative}
+:root[data-platform=windows] .side[aria-pressed=true]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--tone)}
+/* Mac icons are lighter and a hair larger, like SF Symbols at the sidebar's regular weight. */
+:root[data-platform=macos] .side .mark svg{width:18px;height:18px;stroke-width:1.5}
+:root[data-platform=macos] .nav svg{stroke-width:1.5}
+:root[data-platform=macos] .set-tab[aria-selected=true]{background:color-mix(in srgb,var(--text) 13%,transparent)}

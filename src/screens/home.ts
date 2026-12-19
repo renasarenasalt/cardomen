@@ -56,22 +56,22 @@ export type HomeActions = {
 const GROUPS: { id: string; label: string; icon: string; color: string; types: ThingType[] | null }[] = [
   { id: 'inicio', icon: 'inicio', label: 'Inicio', color: 'var(--text)', types: null },
   { id: 'todo', icon: 'todo', label: 'Todo', color: 'var(--text)', types: null },
-  { id: 'canvas', icon: 'canvas', label: 'Canvas', color: '#f7b98f', types: ['canvas'] },
-  { id: 'notas', icon: 'nota', label: 'Notas', color: '#f2766a', types: ['nota'] },
-  { id: 'imagenes', icon: 'imagen', label: 'Imágenes', color: '#f09fbd', types: ['imagen'] },
-  { id: 'videos', icon: 'video', label: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'] },
-  { id: 'audio', icon: 'audio', label: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'] },
-  { id: 'paletas', icon: 'paleta', label: 'Paletas', color: '#d8628a', types: ['paleta'] },
+  { id: 'canvas', icon: 'canvas', label: 'Canvas', color: 'var(--k-canvas)', types: ['canvas'] },
+  { id: 'notas', icon: 'nota', label: 'Notas', color: 'var(--k-nota)', types: ['nota'] },
+  { id: 'imagenes', icon: 'imagen', label: 'Imágenes', color: 'var(--k-imagen)', types: ['imagen'] },
+  { id: 'videos', icon: 'video', label: 'Videos y GIFs', color: 'var(--k-video)', types: ['video', 'gif'] },
+  { id: 'audio', icon: 'audio', label: 'Audio y PDF', color: 'var(--k-audio)', types: ['audio', 'pdf'] },
+  { id: 'paletas', icon: 'paleta', label: 'Paletas', color: 'var(--k-paleta)', types: ['paleta'] },
 ];
 
 /** How the board is laid out: which kinds sit together, and in what shape. */
 const SECTIONS: { name: string; color: string; types: ThingType[]; shape: 'wide' | 'notes' | 'feed' }[] = [
-  { name: 'Canvas', color: '#f7b98f', types: ['canvas'], shape: 'wide' },
-  { name: 'Notas', color: '#f2766a', types: ['nota'], shape: 'notes' },
-  { name: 'Paletas', color: '#d8628a', types: ['paleta'], shape: 'notes' },
-  { name: 'Videos y GIFs', color: '#f5883f', types: ['video', 'gif'], shape: 'feed' },
-  { name: 'Audio y PDF', color: '#b7a4f7', types: ['audio', 'pdf'], shape: 'notes' },
-  { name: 'Imágenes', color: '#f09fbd', types: ['imagen'], shape: 'feed' },
+  { name: 'Canvas', color: 'var(--k-canvas)', types: ['canvas'], shape: 'wide' },
+  { name: 'Notas', color: 'var(--k-nota)', types: ['nota'], shape: 'notes' },
+  { name: 'Paletas', color: 'var(--k-paleta)', types: ['paleta'], shape: 'notes' },
+  { name: 'Videos y GIFs', color: 'var(--k-video)', types: ['video', 'gif'], shape: 'feed' },
+  { name: 'Audio y PDF', color: 'var(--k-audio)', types: ['audio', 'pdf'], shape: 'notes' },
+  { name: 'Imágenes', color: 'var(--k-imagen)', types: ['imagen'], shape: 'feed' },
 ];
 
 /** Which sections are unfolded, remembered between visits. */
@@ -94,7 +94,7 @@ const GEAR = '<svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM1
 const svg = (name: string) => { const s = el('span', { className: 'kind' }); s.dataset.kind = name; s.innerHTML = icon(name); return s; };
 
 /** Every folder keeps the same color, taken from its name. */
-const HUES = ['#5aa9ff', '#ffd166', '#ff7ac8', '#4fd8c4', '#b18cff', '#ff7a5c', '#b8f36b'];
+const HUES = ['var(--k-imagen)', 'var(--k-nota)', 'var(--k-gif)', 'var(--k-paleta)', 'var(--k-audio)', 'var(--k-video)', 'var(--k-canvas)'];
 export const hue = (name: string) => HUES[[...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 
 /** Marks the drag of a whole folder: it can go to a canvas, but nothing here takes it in. */
@@ -222,7 +222,7 @@ function appearance(act: HomeActions): HTMLElement[] {
     const sample = el('i');
     sample.style.background = theme.bg;
     sample.style.setProperty('--p', theme.panel);
-    sample.style.setProperty('--a', theme.accent);
+    sample.style.setProperty('--a', theme.tone);
     const card = el('button', { 'aria-pressed': act.theme() === theme.id }, sample, el('b', { textContent: theme.name }), el('small', { textContent: theme.note }));
     card.onclick = () => act.setTheme(theme.id);
     return card;
@@ -347,8 +347,8 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   const latest = (types: ThingType[]) => listed.filter(t => types.includes(t.type));
   // On Inicio the newest canvas is the big one, so the row under it starts at the second.
   const sections = (start
-    ? [{ name: 'Canvas recientes', color: '#f7b98f', shape: 'wide' as const, mine: latest(['canvas']).slice(1, 5) },
-      { name: 'Recientes', color: '#f09fbd', shape: 'feed' as const, mine: latest(['imagen', 'gif', 'video']).slice(0, 12) }]
+    ? [{ name: 'Canvas recientes', color: 'var(--k-canvas)', shape: 'wide' as const, mine: latest(['canvas']).slice(1, 5) },
+      { name: 'Recientes', color: 'var(--k-imagen)', shape: 'feed' as const, mine: latest(['imagen', 'gif', 'video']).slice(0, 12) }]
     : SECTIONS.map(section => ({ ...section, mine: latest(section.types) })))
     .filter(section => section.mine.length)
     .map(section => ({ ...section, open: !overview || unfolded().has(section.name) }));

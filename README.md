@@ -38,9 +38,14 @@ Made by [renas](https://github.com/renasarenasalt). Built with Tauri 2, TypeScri
 - **Miniature view:** right-click an image, drawing or layer to open it in a small frameless window that stays on top of other apps, even when Cardomen is minimized. Move it, resize it, zoom it, close it from its right-click menu.
 
 ### The app itself
+- **Three performance modes**, each with its own fish: **Lite** (hopping fish, no heavy effects), **Personalizado** (grey, you pick what stays on) and **Máximo** (every effect). Chosen in *Settings > Appearance*; the fish you pick is also the loading screen.
+- **Six themes** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco), each with its own muted tone for sidebar icons, the Vector/Pixels switch, the selected tool and primary buttons. No neon.
+- **Per-OS look:** liquid-glass bars, menus and buttons plus a native toolbar and a menu bar on macOS, Mica on Windows, and one consistent icon set on both.
+- **Trash** with grouped previews and restore, only where there is something to move (and on the canvas).
+- **Folder tools** (open folder, copy path, change location) in the *Archivo* menu and the Mac menu bar.
+- **Text tool** with font, size, bold, italic, alignment and colour.
 - **Guided tour** on first launch (and from the app menu), and a "What's new" note after each update.
 - **Animations** you can switch off completely for modest PCs.
-- **Themes**, custom accent colors, settings organised in tabs.
 - **Signed, automatic updates.**
 
 The artwork and photos in these screenshots belong to their authors. Faces are covered on purpose.

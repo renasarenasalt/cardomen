@@ -38,9 +38,14 @@ Hecho por [renas](https://github.com/renasarenasalt). Construido con Tauri 2, Ty
 - **Vista en miniatura:** clic derecho en una imagen, dibujo o capa para abrirla en una ventanita sin marco que se queda encima de otras apps, incluso con Cardomen minimizado. La mueves, la redimensionas, haces zoom y la cierras desde su menú de clic derecho.
 
 ### La app
+- **Tres modos de rendimiento**, cada uno con su pez: **Lite** (pez saltarín, sin efectos pesados), **Personalizado** (gris, tú eliges qué queda activo) y **Máximo** (todos los efectos). Se eligen en *Ajustes > Apariencia*; el pez elegido es también la pantalla de carga.
+- **Seis temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco), cada uno con su tono suave para los iconos de la barra lateral, el interruptor Vector/Píxeles, la herramienta elegida y los botones principales. Sin neones.
+- **Aspecto por sistema:** vidrio líquido en barras, menús y botones, barra de herramientas nativa y barra de menús en macOS; Mica en Windows; y un mismo juego de iconos en ambos.
+- **Papelera** con vistas previas agrupadas y restaurar, solo donde hay algo que mover (y en el lienzo).
+- **Herramientas de carpeta** (abrir carpeta, copiar ruta, cambiar ubicación) en el menú *Archivo* y en la barra de menús de Mac.
+- **Herramienta de texto** con fuente, tamaño, negrita, cursiva, alineación y color.
 - **Tour guiado** en el primer inicio (y desde el menú de la app), y una nota de novedades después de cada actualización.
 - **Animaciones** que puedes apagar por completo para PCs modestas.
-- **Temas**, colores de acento personalizados y ajustes organizados en pestañas.
 - **Actualizaciones firmadas y automáticas.**
 
 Las obras y fotos de estas capturas pertenecen a sus autores. Las caras están tapadas a propósito.
