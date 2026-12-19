@@ -60,7 +60,32 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
+          releaseBody: |
+            ## Cardomen __VERSION__
+
+            Tablero de referencias de escritorio: lienzo infinito, bibliotecas en carpetas reales de tu disco, sin nube ni cuentas. Gratis y de código abierto (GPL-3.0).
+
+            ### Qué incluye
+            - **Lienzo infinito** para imágenes, GIFs, videos, notas y texto, con varios canvas en pestañas, zoom, selección por recuadro y vista en miniatura siempre encima.
+            - **Dibujo en Vector o Píxeles**: lápiz, pincel suave, pincel de profundidad, cubeta, formas y flechas, gotero, borrador y texto; capas con modos de fusión, grupos y aplanar; paletas y extracción de colores.
+            - **Biblioteca** de imágenes, GIFs, videos, audio, PDFs, notas y paletas en carpetas de tu disco, con papelera y restaurar.
+            - **Navegador integrado** para buscar en Google Imágenes o Pinterest y capturar como archivo o enlace.
+            - **Salas compartidas** con conexión directa y cifrada mediante un código de 8 dígitos; nada pasa por un servidor.
+            - **Diez temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco, Océano, Vino, Arena y Niebla) y tres modos de rendimiento: Lite, Personalizado y Máximo.
+            - **macOS**: vidrio líquido en barra, menús y botones, y pantalla completa. **Windows**: Mica.
+            - **Bienvenida animada** bajo el agua, con escenas por paso y un pez que cruza la pantalla.
+            - Quitar fondo en tu PC, exportar a imagen o PDF, y actualizaciones automáticas.
+
+            ### Instalación
+            | Sistema | Archivo |
+            |---|---|
+            | Windows | `Cardomen___VERSION___x64-setup.exe` |
+            | macOS (Intel y Apple Silicon) | `Cardomen___VERSION___universal.dmg` |
+            | Linux | `Cardomen___VERSION___amd64.AppImage` o `.deb` |
+
+            Los archivos `.sig`, `latest.json` y `.app.tar.gz` son para el actualizador automático; no hace falta descargarlos.
+
+            Todo lo que trae esta versión está también dentro de la app, en Ajustes > Novedades.
           releaseDraft: false
           args: --config src-tauri/tauri.release.conf.json
 
@@ -101,7 +126,32 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
+          releaseBody: |
+            ## Cardomen __VERSION__
+
+            Tablero de referencias de escritorio: lienzo infinito, bibliotecas en carpetas reales de tu disco, sin nube ni cuentas. Gratis y de código abierto (GPL-3.0).
+
+            ### Qué incluye
+            - **Lienzo infinito** para imágenes, GIFs, videos, notas y texto, con varios canvas en pestañas, zoom, selección por recuadro y vista en miniatura siempre encima.
+            - **Dibujo en Vector o Píxeles**: lápiz, pincel suave, pincel de profundidad, cubeta, formas y flechas, gotero, borrador y texto; capas con modos de fusión, grupos y aplanar; paletas y extracción de colores.
+            - **Biblioteca** de imágenes, GIFs, videos, audio, PDFs, notas y paletas en carpetas de tu disco, con papelera y restaurar.
+            - **Navegador integrado** para buscar en Google Imágenes o Pinterest y capturar como archivo o enlace.
+            - **Salas compartidas** con conexión directa y cifrada mediante un código de 8 dígitos; nada pasa por un servidor.
+            - **Diez temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco, Océano, Vino, Arena y Niebla) y tres modos de rendimiento: Lite, Personalizado y Máximo.
+            - **macOS**: vidrio líquido en barra, menús y botones, y pantalla completa. **Windows**: Mica.
+            - **Bienvenida animada** bajo el agua, con escenas por paso y un pez que cruza la pantalla.
+            - Quitar fondo en tu PC, exportar a imagen o PDF, y actualizaciones automáticas.
+
+            ### Instalación
+            | Sistema | Archivo |
+            |---|---|
+            | Windows | `Cardomen___VERSION___x64-setup.exe` |
+            | macOS (Intel y Apple Silicon) | `Cardomen___VERSION___universal.dmg` |
+            | Linux | `Cardomen___VERSION___amd64.AppImage` o `.deb` |
+
+            Los archivos `.sig`, `latest.json` y `.app.tar.gz` son para el actualizador automático; no hace falta descargarlos.
+
+            Todo lo que trae esta versión está también dentro de la app, en Ajustes > Novedades.
           releaseDraft: false
           args: --config src-tauri/tauri.release.conf.json
 
@@ -140,6 +190,31 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
+          releaseBody: |
+            ## Cardomen __VERSION__
+
+            Tablero de referencias de escritorio: lienzo infinito, bibliotecas en carpetas reales de tu disco, sin nube ni cuentas. Gratis y de código abierto (GPL-3.0).
+
+            ### Qué incluye
+            - **Lienzo infinito** para imágenes, GIFs, videos, notas y texto, con varios canvas en pestañas, zoom, selección por recuadro y vista en miniatura siempre encima.
+            - **Dibujo en Vector o Píxeles**: lápiz, pincel suave, pincel de profundidad, cubeta, formas y flechas, gotero, borrador y texto; capas con modos de fusión, grupos y aplanar; paletas y extracción de colores.
+            - **Biblioteca** de imágenes, GIFs, videos, audio, PDFs, notas y paletas en carpetas de tu disco, con papelera y restaurar.
+            - **Navegador integrado** para buscar en Google Imágenes o Pinterest y capturar como archivo o enlace.
+            - **Salas compartidas** con conexión directa y cifrada mediante un código de 8 dígitos; nada pasa por un servidor.
+            - **Diez temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco, Océano, Vino, Arena y Niebla) y tres modos de rendimiento: Lite, Personalizado y Máximo.
+            - **macOS**: vidrio líquido en barra, menús y botones, y pantalla completa. **Windows**: Mica.
+            - **Bienvenida animada** bajo el agua, con escenas por paso y un pez que cruza la pantalla.
+            - Quitar fondo en tu PC, exportar a imagen o PDF, y actualizaciones automáticas.
+
+            ### Instalación
+            | Sistema | Archivo |
+            |---|---|
+            | Windows | `Cardomen___VERSION___x64-setup.exe` |
+            | macOS (Intel y Apple Silicon) | `Cardomen___VERSION___universal.dmg` |
+            | Linux | `Cardomen___VERSION___amd64.AppImage` o `.deb` |
+
+            Los archivos `.sig`, `latest.json` y `.app.tar.gz` son para el actualizador automático; no hace falta descargarlos.
+
+            Todo lo que trae esta versión está también dentro de la app, en Ajustes > Novedades.
           releaseDraft: false
           args: --target universal-apple-darwin --config src-tauri/tauri.release.conf.json
