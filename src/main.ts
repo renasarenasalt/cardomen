@@ -1529,7 +1529,7 @@ async function miniature(target: Item[]) {
         url: `mini.html?n=${encodeURIComponent(source.kind === 'file' ? source.name : '')}`,
         title: 'Vista en miniatura', width, height, minWidth: 120, minHeight: 90,
         x: Math.max(0, window.screen.availWidth - width - 24), y: Math.max(0, window.screen.availHeight - height - 24),
-        decorations: false, alwaysOnTop: true, resizable: true, skipTaskbar: true, shadow: true, dragDropEnabled: false,
+        decorations: false, transparent: true, alwaysOnTop: true, resizable: true, skipTaskbar: true, shadow: true, dragDropEnabled: false,
       });
       await new Promise<void>((done, fail) => { void mini.once('tauri://created', () => done()); void mini.once('tauri://error', e => fail(new Error(String(e.payload)))); });
     } else if (!window.open(`mini.html?u=${encodeURIComponent(URL.createObjectURL(blob))}`, '_blank', `popup,width=${width},height=${height}`)) throw new Error('el navegador bloqueó la ventana');
@@ -2329,7 +2329,12 @@ if (desktop) {
   const appWindow = getCurrentWindow();
   all('[data-window]').forEach(b => (b.onclick = () => void appWindow[b.dataset.window as 'minimize' | 'toggleMaximize' | 'close']()));
   // Save what is pending before the window goes away.
-  void appWindow.onCloseRequested(async () => { await flush(); });
+  void appWindow.onCloseRequested(async () => {
+    await flush();
+    // The floating miniatures go away with the app.
+    const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    for (const w of await WebviewWindow.getAll()) if (w.label.startsWith('mini-')) void w.destroy();
+  });
 } else $('#window-buttons').hidden = true;
 
 async function restore() {
