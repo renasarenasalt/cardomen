@@ -44,3 +44,14 @@ export const removeColor = (list: string[], at: number) => (list.length > 1 ? li
 
 export const barColors = () => parseColors(read('colores-barra'));
 export const saveBarColors = (list: string[]) => write('colores-barra', JSON.stringify(list));
+
+// ---- animations: on by default; off saves memory on modest PCs ----
+export const motionOn = () => read('animaciones') !== 'no';
+export function setMotion(on: boolean) {
+  write('animaciones', on ? 'si' : 'no');
+  document.documentElement.dataset.motion = on ? 'on' : 'off';
+}
+export const tourSeen = () => read('tour') === 'visto';
+export const markTourSeen = () => write('tour', 'visto');
+export const newsSeen = () => read('novedades');
+export const markNewsSeen = (version: string) => write('novedades', version);

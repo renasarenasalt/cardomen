@@ -1,5 +1,24 @@
 /** What each published version brought, newest first. Add an entry with every release. */
-export const CHANGES: { version: string; date: string; title: string; items: string[] }[] = [
+export type Change = { version: string; date: string; title: string; items: string[]; /** A message from the author, shown with the news after the update. */ note?: string[]; /** The first release: shown with confetti. */ launch?: boolean };
+export const CHANGES: Change[] = [
+  { version: '1.0.0', date: '18 dic 2026', title: '¡Cardomen 1.0.0! Primera versión', launch: true, items: [
+    'Lienzo infinito con biblioteca, navegador integrado, salas compartidas, capas con modos de fusión, color, quitar fondo y exportar.',
+    'Modo píxeles junto al de vectores: capas de cada tipo, convertir capa a píxeles, levantar la pintura para moverla, escalarla y girarla. Borrador que corta, cubeta más rápida.',
+    'Tour guiado: te enseña lo importante (canvas, vector o píxeles, navegador, biblioteca, ajustes). Repítelo desde el menú del logo.',
+    'Interruptor Vector / Píxeles junto a Archivo, en verde manzana y color sólido. Solo aparece con un canvas abierto.',
+    'Pop-ups con fundido rápido tipo fantasma. Ajuste nuevo para apagar todas las animaciones en PCs modestas.',
+    'Touchpad: dos dedos mueven el canvas y pellizcar hace zoom. La rueda del mouse sigue haciendo zoom.',
+    'Al cerrar el último canvas ya no se crea otro: te quedas en Inicio o Biblioteca.',
+    'Presentación de bienvenida con capturas nuevas y una diapositiva de vector y píxeles.',
+    'La portada de Inicio tiene 3 fondos animados (cardumen, cardumen en línea y un pez que respira), acepta imágenes y GIF, y trae una lista de pendientes a la derecha.',
+    'Portada y fondos: ahora también acepta videos.',
+    'Ajustes ahora tiene pestañas: Apariencia, Portada (fondo, imagen o GIF propio, textos y pendientes), Novedades y Acerca de.',
+    'Vista en miniatura: clic derecho en una imagen, dibujo o capa para abrir una ventana pequeña, sin botones, siempre encima de las demás apps, y sigue visible aunque minimices Cardomen. Se mueve arrastrando, se redimensiona por los bordes, la rueda hace zoom y el clic derecho tiene Cerrar.',
+  ], note: [
+    'Muchas gracias a las personas que me han ayudado estos últimos días con consejos y reportes de bugs. La idea de este proyecto es luchar por el acceso directo a aplicaciones de utilidad, sin pagos mensuales ni demasiados recursos para el desarrollo. Dicho esto, el objetivo final es llegar a soporte multiplataforma y a una opción alojable en Docker, para usarla con un servidor privado.',
+    'Cardomen es una aplicación sin fines de lucro. Se aceptan donaciones y recomendaciones para seguir su desarrollo en los próximos años, que no pienso dar por terminado. Solo lo daría por finalizado si la única novedad posible fuera guardar cosas en la nube, hacer cuentas no privadas y cobrar por IA. Repito: este proyecto es para concretar una herramienta, no un dolor de bolsillo más.',
+    '¡Gracias por formar parte de Cardomen!',
+  ] },
   { version: '0.1.8', date: '18 dic 2026', title: 'Modo píxeles y borrador de verdad', items: [
     'Interruptor Vector / Píxeles arriba a la izquierda del canvas: en píxeles pintas como en una app de dibujo tradicional.',
     'Puedes tener capas de vectores y capas de píxeles juntas. Cambiar de capa cambia el modo.',

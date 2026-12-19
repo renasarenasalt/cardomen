@@ -40,7 +40,14 @@ describe('session', () => {
     let s = newSession(); s = newTab(s, 'b');
     expect(s.active).toBe('b'); s = closeTab(s, 'b'); expect(s.active).toBe('principal');
     s = closeTab(s, 'principal', 'c'); expect(s.tabs.map(t => t.id)).toEqual(['c']);
-    s = reopenTab(s); expect(s.active).toBe('principal'); expect(s.tabs).toHaveLength(2);
+    expect(s.idle).toBe(true);
+    s = reopenTab(s); expect(s.active).toBe('principal'); expect(s.tabs.map(t => t.id)).toEqual(['principal']); expect(s.idle).toBeFalsy();
+  });
+  it('a new canvas after closing the last one reuses the waiting blank one', () => {
+    let s = closeTab(newSession(), 'principal', 'c');
+    s = newTab(s, 'd');
+    expect(s.tabs.map(t => t.id)).toEqual(['c']);
+    expect(s.idle).toBe(false);
   });
 });
 describe('library', () => {

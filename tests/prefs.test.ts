@@ -28,7 +28,8 @@ describe('the colors of the bottom bar', () => {
 
 describe('what changed in each version', () => {
   it('lists the newest first, each with something to say', () => {
-    const numbers = CHANGES.map(c => c.version.split('.').map(Number)[2]);
+    const key = (v: string) => v.split('.').map(Number).reduce((n, x) => n * 1000 + x, 0);
+    const numbers = CHANGES.map(c => key(c.version));
     expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
     expect(CHANGES.every(c => c.items.length > 0 && c.title)).toBe(true);
   });

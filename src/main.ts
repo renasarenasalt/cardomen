@@ -2,7 +2,7 @@ import { flood, grow, insideRings, ringsOf, toFill, type Ring } from './fill';
 import { cellsInside } from './zone';
 import { cellFor, clampSize, MAX_SIZE, MIN_SIZE, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
-import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
+import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, motionOn, setMotion, markTourSeen, tourSeen, markNewsSeen, newsSeen, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
 import '@fontsource/outfit/latin-800.css';
 import { getVersion } from '@tauri-apps/api/app';
@@ -22,6 +22,9 @@ import { renderShelf } from './screens/shelf';
 import { renderLayers } from './layers';
 import { bindableAt, isLine, makeBox, release, reroute, snap45, type Shape } from './shapes';
 import { setupBrowser, type Capture } from './browser';
+import { startTour } from './tour';
+import { showNews } from './news';
+import { CHANGES } from './changelog';
 import { panBy, screenToWorld, zoomAt, type Camera, type Point, worldToScreen } from './camera';
 import { masonry } from './layout';
 import { el, editName } from './dom';
@@ -199,6 +202,7 @@ function setSession(next: Session) {
   session = next;
   if (changed) void showTab();
   else { drawTabs(); scheduleSave(); }
+  if (session.idle && screen === 'canvas') setScreen('home');
 }
 /** Switches to a canvas, leaving whatever screen is showing. */
 function goCanvas(next: Session) {
@@ -206,12 +210,19 @@ function goCanvas(next: Session) {
   setScreen('canvas');
 }
 
+/** Lets a tab fade out before it goes, unless animations are off. */
+function leave(from: HTMLElement, run: () => void) {
+  const tab = from.closest('.tab');
+  if (!tab || !motionOn()) return run();
+  tab.classList.add('leaving');
+  setTimeout(run, 120);
+}
 let springTab: number | undefined;
 function drawTabs() {
-  $('#tabs').replaceChildren(...session.tabs.map(tab => {
+  $('#tabs').replaceChildren(...(session.idle ? [] : session.tabs).map(tab => {
     const name = el('span', { className: 'name', textContent: tab.name, title: 'Doble clic para renombrar' });
     const close = el('button', { textContent: '✕', 'aria-label': `Cerrar ${tab.name}` });
-    close.onclick = e => { e.stopPropagation(); setSession(closeTab(session, tab.id)); redraw(); };
+    close.onclick = e => { e.stopPropagation(); leave(close, () => { setSession(closeTab(session, tab.id)); redraw(); }); };
     const node = el('div', { className: 'tab', role: 'tab', 'aria-selected': tab.id === session.active && screen === 'canvas' }, name, close);
     node.onclick = () => { if (tab.id !== session.active || screen !== 'canvas') goCanvas({ ...session, active: tab.id }); };
     dropTarget(node, keys => void sendThings(keys, tab.id));
@@ -445,12 +456,25 @@ function finish(e: PointerEvent) {
 }
 stage.addEventListener('pointerup', finish);
 stage.addEventListener('pointercancel', finish);
+/* Touchpad: two fingers slide the canvas, pinching (Ctrl+wheel) zooms around the fingers,
+   and Safari-style gestures work too. A mouse wheel, which moves in big steps, still zooms. */
+const wheelIsMouse = (e: WheelEvent) => e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 50 && e.deltaX === 0 && Number.isInteger(e.deltaY));
 stage.addEventListener('wheel', e => {
   e.preventDefault();
   closeMenu(menu);
-  camera = zoomAt(camera, Math.exp(-e.deltaY * 0.0015), local(e));
+  if (e.ctrlKey) camera = zoomAt(camera, Math.exp(-e.deltaY * 0.01), local(e));
+  else if (wheelIsMouse(e) && !e.shiftKey) camera = zoomAt(camera, Math.exp(-e.deltaY * 0.0015), local(e));
+  else camera = panBy(camera, -(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX), e.shiftKey && !e.deltaX ? 0 : -e.deltaY);
   refresh();
 }, { passive: false });
+let pinchFrom = 1;
+stage.addEventListener('gesturestart', e => { e.preventDefault(); pinchFrom = camera.zoom; });
+stage.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  const g = e as unknown as { scale: number; clientX: number; clientY: number };
+  camera = zoomAt(camera, (pinchFrom * g.scale) / camera.zoom, local(g as unknown as MouseEvent));
+  refresh();
+});
 
 // ---- color ----
 const colorsPanel = $('#colors');
@@ -1020,6 +1044,7 @@ function drawLayers(force = false) {
     selection: () => [...selected],
     flatten: layerId => void flatten(layerId),
     toPixels: layerId => void toPixels(layerId),
+    miniature: layerId => void miniature(board.itemsOf(layerId)),
     drop: (keys, layerId) => {
       board.active = layerId;
       allThings(library, session).filter(t => keys.includes(t.key) && !t.tab).forEach((thing, n) => placeThing(thing, middle(), n * 32));
@@ -1382,6 +1407,48 @@ const updates: Updates | null = desktop && !import.meta.env.DEV ? createUpdates(
     announced = key;
   },
 }) : null;
+/** A small always-on-top window with a snapshot of part of the canvas, to keep next to other apps. */
+async function miniature(target: Item[]) {
+  const box = boundsOf(target);
+  if (!box) return;
+  notice('Abriendo la vista en miniatura…');
+  try {
+    const pad = 8;
+    const region = { x: box.x - pad, y: box.y - pad, w: box.w + 2 * pad, h: box.h + 2 * pad };
+    const near = new Set(itemsIn(board.visible(), region));
+    const made = await renderItems(board.visible().filter(i => near.has(i.id)), library, { region, pad: 0, scale: 2, background: '#1b1a1e', mono: i => board.isMono(i), layerOf: i => board.layerOf(i) });
+    if (!made) return;
+    const blob = await toBlob(made.canvas, 'image/png');
+    const ratio = region.w / region.h;
+    const width = ratio >= 1 ? 380 : Math.round(380 * ratio) + 40, height = Math.min(520, Math.max(150, Math.round(width / ratio)));
+    if (desktop) {
+      const source = await keepImage(blob);
+      const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+      const mini = new WebviewWindow(`mini-${Date.now()}`, {
+        url: `mini.html?n=${encodeURIComponent(source.kind === 'file' ? source.name : '')}`,
+        title: 'Vista en miniatura', width, height, minWidth: 120, minHeight: 90,
+        x: Math.max(0, window.screen.availWidth - width - 24), y: Math.max(0, window.screen.availHeight - height - 24),
+        decorations: false, alwaysOnTop: true, resizable: true, skipTaskbar: true, shadow: true, dragDropEnabled: false,
+      });
+      await new Promise<void>((done, fail) => { void mini.once('tauri://created', () => done()); void mini.once('tauri://error', e => fail(new Error(String(e.payload)))); });
+    } else if (!window.open(`mini.html?u=${encodeURIComponent(URL.createObjectURL(blob))}`, '_blank', `popup,width=${width},height=${height}`)) throw new Error('el navegador bloqueó la ventana');
+    notice('');
+  } catch (error) { notice(`No se pudo abrir la vista en miniatura: ${error}`); }
+}
+
+/** The guided tour; it leaves a canvas open for the steps that need one. */
+function tour() {
+  startTour(canvas => { if (canvas && screen !== 'canvas') setScreen('canvas'); }, () => { markTourSeen(); redraw(); news(); });
+}
+/** After an update: the news of the latest version, once. */
+function news() {
+  const latest = CHANGES[0];
+  if (newsSeen() === latest.version) return;
+  markNewsSeen(latest.version);
+  setTimeout(() => showNews(latest, () => undefined), 250);
+}
+/** Everyone gets the tour once; after that, only the news of each new version. */
+function afterStart() { if (tourSeen()) news(); else setTimeout(tour, 400); }
 function openSettings() { home.group = 'ajustes'; setScreen('home'); }
 
 /** Draws the current screen again. */
@@ -1426,6 +1493,7 @@ function redraw() {
 }
 
 function setScreen(next: Screen) {
+  if (next === 'canvas' && session.idle) { session = newTab(session); drawTabs(); }
   screen = next;
   closeMenu(menu);
   action = null;
@@ -1433,6 +1501,8 @@ function setScreen(next: Screen) {
   view.clearLive();
   if (typing) label.blur();
   shelfPanel.hidden = !shelfOpen || next !== 'canvas';
+  $('#mode').hidden = next !== 'canvas';
+  drawTabs();
   $('#shape-menu').hidden = true;
   for (const [id, name] of [['#work', 'canvas'], ['#home', 'home'], ['#library', 'library'], ['#details', 'details']]) $(id).hidden = name !== next;
   drawNotes();
@@ -1468,7 +1538,7 @@ async function removeBoard(id: string) {
 }
 
 $('#go-home').onclick = () => {
-  if (screen === 'home' && home.group === 'inicio') return setScreen('canvas');
+  if (screen === 'home' && home.group === 'inicio') return session.idle ? undefined : setScreen('canvas');
   home.group = 'inicio';
   home.folder = null;
   setScreen('home');
@@ -1685,6 +1755,8 @@ const appCommands = (): Command[] => [
     { label: 'Zoom 100%', keys: '0', run: onCanvas(resetZoom) },
   ] },
   null,
+  { label: 'Tour de la app', run: tour },
+  null,
   { label: 'Ajustes', run: openSettings },
   { label: 'Perfil…', run: () => openWelcome(profile, keepProfile, 'profile') },
   { label: 'Ver la bienvenida', run: () => openWelcome(profile, keepProfile) },
@@ -1740,9 +1812,10 @@ stage.addEventListener('contextmenu', e => {
     { label: only.card === 'note' ? 'Editar nota' : 'Abrir', run: () => openCard(only) },
     ...(only.card === 'note' ? [{ label: 'Eliminar nota de todas partes', danger: true, confirm: 'Confirmar: eliminar nota', run: () => noteActions().remove(only.ref) }] : []),
   ] : [];
+  const mini: Command[] = [{ label: 'Vista en miniatura', run: () => void miniature(board.items.filter(i => keep.includes(i.id))) }];
   const text: Command[] = only?.kind === 'shape' ? [{ label: 'Escribir texto', run: () => writeLabel(only.id) }] : [];
   showMenu(menu, x, y, [
-    ...card, ...text, ...picture,
+    ...card, ...text, ...picture, ...mini,
     { label: 'Copiar', keys: 'Ctrl+C', run: () => void document.execCommand('copy') },
     { label: 'Cortar', keys: 'Ctrl+X', run: () => void document.execCommand('cut') },
     ...paste,
@@ -2022,6 +2095,7 @@ async function restore() {
   $('#toggle-shelf').setAttribute('aria-pressed', String(shelfOpen));
   useTheme(theme);
   setMonoIcons(monoIcons());
+  setMotion(motionOn());
   applyIconStyle(savedIconStyle());
   setScreen('home');
   if (desktop) void getVersion().then(v => { version = v; redraw(); });
@@ -2029,8 +2103,9 @@ async function restore() {
   const saved = await readProfile();
   if (saved) { profile = saved; redraw(); }
   // Someone new gets the whole tour; after an update, only the greeting.
-  if (!saved) openWelcome(profile, keepProfile);
-  else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, keepProfile, 'greet');
+  if (!saved) openWelcome(profile, p => { keepProfile(p); afterStart(); });
+  else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, p => { keepProfile(p); afterStart(); }, 'greet');
+  else afterStart();
 }
 void restore().catch(error => notice(`No se pudo leer lo guardado: ${error}`));
 

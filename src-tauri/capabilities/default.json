@@ -1,6 +1,8 @@
 {
   "identifier": "default",
-  "webviews": ["main"],
+  "webviews": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
@@ -9,6 +11,9 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-destroy",
-    "updater:default", "process:allow-restart"
+    "updater:default",
+    "process:allow-restart",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-create"
   ]
 }

@@ -14,6 +14,7 @@ Made by [renas](https://github.com/renasarenasalt).
 ## Features
 
 - **Endless canvas** for images, GIFs, videos, notes and text. Drag and drop or paste anything onto it.
+- **Vector or pixels:** a switch next to *Archivo* changes how you draw. Vector strokes stay objects you can move and scale; pixel layers paint like a traditional drawing app, with lift-and-transform (move, scale, rotate, flip). Both kinds live side by side in separate layers.
 - **Drawing on top:** vector pen, pixel pen, soft brush, a depth brush (one soft edge, one solid), eraser, paint bucket, shapes and arrows that snap. A zone selector keeps paint inside an area.
 - **Layers** with blend modes (multiply, screen, overlay and more), grouping, monochrome and flatten.
 - **Color:** wheel, hex and opacity, eyedropper, five-color extraction and named palettes.
@@ -22,6 +23,7 @@ Made by [renas](https://github.com/renasarenasalt).
 - **Built-in browser** to search Google Images or Pinterest and capture what you find, as a file or as a link.
 - **Shared rooms:** a direct, encrypted peer-to-peer connection with an 8-digit code. The host decides who comes in.
 - **Export** to image or PDF.
+- **A short guided tour** on first launch (and from the app menu), and an option to turn animations off on modest PCs.
 - **Themes**, custom accent colors and automatic, signed updates.
 
 The artwork and photos in these screenshots belong to their authors.
@@ -29,6 +31,8 @@ The artwork and photos in these screenshots belong to their authors.
 ## Status
 
 Early work. Windows only for now, and the interface is in Spanish.
+
+![Vector strokes and pixel brushes on separate layers](docs/images/pixels.png)
 
 ![Home screen with canvases, notes and media](docs/images/home.png)
 

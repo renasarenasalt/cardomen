@@ -1,12 +1,17 @@
 import type { Camera } from './camera';
 
 export type Tab = { id: string; name: string; camera?: Camera; updated?: number; folder?: string };
-export type Session = { tabs: Tab[]; closed: Tab[]; active: string };
+/** `idle`: every canvas is closed. A blank one waits in `tabs` (not shown) and wakes when a canvas is opened. */
+export type Session = { tabs: Tab[]; closed: Tab[]; active: string; idle?: boolean };
+
+/** Drops the waiting blank canvas, so opening something else does not leave it behind. */
+const wake = (s: Session): Session => (s.idle ? { ...s, tabs: s.tabs.filter(t => t.id !== s.active), idle: false } : s);
 
 // "principal" is the file the first version saved, so it shows up as the first tab.
 export const newSession = (): Session => ({ tabs: [{ id: 'principal', name: 'Canvas 1' }], closed: [], active: 'principal' });
 
 export function newTab(s: Session, id: string = crypto.randomUUID()): Session {
+  if (s.idle) return { ...s, idle: false }; // the blank canvas that was waiting
   // The first number no canvas is using, so names never repeat.
   const taken = new Set([...s.tabs, ...s.closed].map(t => t.name));
   let n = s.tabs.length + s.closed.length + 1;
@@ -19,14 +24,16 @@ export function closeTab(s: Session, id: string, spareId?: string): Session {
   const index = s.tabs.findIndex(t => t.id === id);
   if (index < 0) return s;
   let next: Session = { ...s, tabs: s.tabs.filter(t => t.id !== id), closed: [...s.closed, s.tabs[index]] };
-  if (!next.tabs.length) return newTab(next, spareId);
+  if (!next.tabs.length) return { ...newTab(next, spareId), idle: true };
   if (s.active === id) next = { ...next, active: next.tabs[Math.max(0, index - 1)].id };
   return next;
 }
 
 export function reopenTab(s: Session): Session {
   const tab = s.closed.at(-1);
-  return tab ? { tabs: [...s.tabs, tab], closed: s.closed.slice(0, -1), active: tab.id } : s;
+  if (!tab) return s;
+  const w = wake(s);
+  return { tabs: [...w.tabs, tab], closed: w.closed.slice(0, -1), active: tab.id };
 }
 
 export function renameTab(s: Session, id: string, name: string): Session {
@@ -38,6 +45,7 @@ export function renameTab(s: Session, id: string, name: string): Session {
 
 /** Shows a canvas, bringing it back to the tabs if it was closed. */
 export function openCanvas(s: Session, id: string): Session {
+  if (s.idle && s.active !== id) s = wake(s);
   const closed = s.closed.find(t => t.id === id);
   if (closed) return { tabs: [...s.tabs, closed], closed: s.closed.filter(t => t !== closed), active: id };
   return s.tabs.some(t => t.id === id) ? { ...s, active: id } : s;

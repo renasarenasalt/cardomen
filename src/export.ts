@@ -9,8 +9,8 @@ import { loadPoster } from './thumbs';
 
 const MAX_SIDE = 8000, MAX_PIXELS = 32e6;
 
-export async function renderItems(items: Item[], library: Library, opts: { background?: string; pad?: number; scale?: number; mono?: (i: Item) => boolean; layerOf?: (i: Item) => Layer }) {
-  const bounds = boundsOf(items);
+export async function renderItems(items: Item[], library: Library, opts: { background?: string; pad?: number; scale?: number; mono?: (i: Item) => boolean; layerOf?: (i: Item) => Layer; region?: Rect }) {
+  const bounds = opts.region ?? boundsOf(items);
   if (!bounds) return null;
   const pad = opts.pad ?? 24;
   const region: Rect = { x: bounds.x - pad, y: bounds.y - pad, w: bounds.w + 2 * pad, h: bounds.h + 2 * pad };

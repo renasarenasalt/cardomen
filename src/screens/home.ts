@@ -1,23 +1,26 @@
 /** Inicio: everything the app holds, in one list that can be dragged around. */
 import { CHANGES } from '../changelog';
-import { foldSidebar, monoIcons, setMonoIcons, sidebarFolded, type IconStyle } from '../prefs';
+import { foldSidebar, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type IconStyle } from '../prefs';
 import type { Board, Source } from '../board';
 import { ago, editName, el } from '../dom';
 import { addFolder, removeFolder, renameFolder, type Library } from '../library';
 import { showMenu, type Command } from '../menu';
-import { icon } from '../media';
+import { accepts, icon } from '../media';
 import { refileCanvases, type Session } from '../session';
 import { THEMES } from '../theme';
 import type { Updates } from '../updates';
 import { updatesPanel } from './updates-panel';
+import { confetti } from '../confetti';
+import { keepImage } from '../store';
+import { lookOf, LOOKS, type Cover } from '../cover';
 import { drawThumbnail } from '../thumbnail';
 import { thumbUrl } from '../thumbs';
 import { loadCover, saveCover } from '../cover';
 import { coverBanner } from './cover';
 import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
 
-export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'general' | 'novedades'; picked: Set<string>; anchor: string; renaming: string };
-export const homeState = (): HomeState => ({ group: 'inicio', folder: null, query: '', sort: 'date', view: 'grid', tab: 'general', picked: new Set(), anchor: '', renaming: '' });
+export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'apariencia' | 'portada' | 'novedades' | 'acerca'; picked: Set<string>; anchor: string; renaming: string };
+export const homeState = (): HomeState => ({ group: 'inicio', folder: null, query: '', sort: 'date', view: 'grid', tab: 'apariencia', picked: new Set(), anchor: '', renaming: '' });
 
 export type HomeActions = {
   session: () => Session;
@@ -171,17 +174,17 @@ const STYLES: { id: IconStyle; name: string; note: string }[] = [
 const FISH = '<svg viewBox="21 36 141 129" aria-hidden="true"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></svg>';
 
 function settingsPage(state: HomeState, act: HomeActions) {
-  const tabs = ([['general', 'General'], ['novedades', 'Novedades']] as const).map(([id, name]) => {
+  const tabs = ([['apariencia', 'Apariencia'], ['portada', 'Portada'], ['novedades', 'Novedades'], ['acerca', 'Acerca de']] as const).map(([id, name]) => {
     const tab = el('button', { className: 'set-tab', role: 'tab', textContent: name, 'aria-selected': state.tab === id });
     tab.onclick = () => { state.tab = id; act.redraw(); };
     return tab;
   });
   return el('section', { className: 'browse' },
     el('header', {}, el('h2', { textContent: 'Ajustes' }), el('div', { className: 'tabs-set', role: 'tablist' }, ...tabs)),
-    el('div', { className: 'things board' }, ...(state.tab === 'general' ? general(act) : changes(act.version()))));
+    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'novedades' ? [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...changes(act.version())] : credits(act))));
 }
 
-function general(act: HomeActions): HTMLElement[] {
+function appearance(act: HomeActions): HTMLElement[] {
   const toggle = (label: string, checked: boolean, change: (on: boolean) => void) => {
     const box = el('input', { type: 'checkbox', checked });
     box.onchange = () => { change(box.checked); act.redraw(); };
@@ -208,9 +211,55 @@ function general(act: HomeActions): HTMLElement[] {
     el('h3', { textContent: 'Icono de la app' }), el('div', { className: 'app-icons' }, ...styles),
     el('p', { className: 'muted hint', textContent: 'Cambia el logo y, en Windows, el icono de la ventana y la barra de tareas mientras la app está abierta. El acceso directo del escritorio no cambia.' }),
     el('h3', { textContent: 'Iconos' }), toggle('Iconos de un solo color', monoIcons(), setMonoIcons),
-    el('h3', { textContent: 'Inicio' }), toggle('Mostrar la portada', !loadCover().hidden, on => saveCover({ ...loadCover(), hidden: !on })),
-    ...updatesPanel(act.updates(), act.version()),
-    ...credits(act),
+    el('h3', { textContent: 'Animaciones' }), toggle('Animaciones activadas', motionOn(), setMotion),
+    el('p', { className: 'muted hint', textContent: 'Apágalas en un PC con pocos recursos: la app usa menos memoria y procesador.' }),
+  ];
+}
+
+/** The banner on Inicio: its background, words and to-do list. */
+function coverSettings(act: HomeActions): HTMLElement[] {
+  const cover = loadCover();
+  const change = (patch: Partial<Cover>) => { saveCover({ ...cover, ...patch }); act.redraw(); };
+  const toggle = (label: string, checked: boolean, on: (v: boolean) => void) => {
+    const box = el('input', { type: 'checkbox', checked });
+    box.onchange = () => on(box.checked);
+    return el('label', { className: 'switch' }, box, label);
+  };
+  const looks = LOOKS.map(look => {
+    const sample = el('i');
+    sample.style.background = look.css;
+    const card = el('button', { 'aria-pressed': !cover.image && lookOf(cover).id === look.id }, sample, el('b', { textContent: look.name }), el('small', { textContent: look.art ? 'Animado' : 'Color' }));
+    card.onclick = () => change({ look: look.id, image: null });
+    return card;
+  });
+  const pick = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime', hidden: true });
+  pick.onchange = async () => {
+    const file = pick.files?.[0];
+    if (file && accepts(file)) change({ image: await keepImage(file) });
+  };
+  const choose = el('button', { className: 'credit', textContent: cover.image ? 'Cambiar imagen, GIF o video…' : 'Elegir imagen, GIF o video…' });
+  choose.onclick = () => pick.click();
+  const clear = el('button', { className: 'credit', textContent: 'Quitar la imagen', disabled: !cover.image });
+  clear.onclick = () => change({ image: null });
+  const field = (label: string, value: string, placeholder: string, key: 'title' | 'text') => {
+    const input = el('input', { className: 'who', value, placeholder, maxLength: 60, 'aria-label': label });
+    input.onchange = () => change({ [key]: input.value.trim() });
+    return el('label', { className: 'field' }, el('span', { textContent: label }), input);
+  };
+  const reset = el('button', { className: 'credit', textContent: 'Volver al original' });
+  reset.onclick = () => change({ title: '', text: '', look: LOOKS[0].id, image: null, todo: true, hidden: false });
+  return [
+    el('h3', { textContent: 'Portada de Inicio' }),
+    toggle('Mostrar la portada', !cover.hidden, on => change({ hidden: !on })),
+    toggle('Mostrar la lista de pendientes', cover.todo, on => change({ todo: on })),
+    el('h3', { textContent: 'Fondo' }), el('div', { className: 'themes' }, ...looks),
+    el('h3', { textContent: 'Imagen propia' }),
+    el('p', { className: 'muted hint', textContent: 'Una imagen, un GIF animado o un video (mp4, webm) reemplaza el fondo; el video va en bucle y sin sonido. También puedes soltar una imagen de tu biblioteca sobre la portada.' }),
+    el('div', { className: 'credits' }, choose, clear, pick),
+    el('h3', { textContent: 'Textos' }),
+    field('Título', cover.title, 'Bienvenido', 'title'),
+    field('Texto', cover.text, 'tu mesa de referencias', 'text'),
+    el('div', { className: 'credits' }, reset),
   ];
 }
 
@@ -227,9 +276,16 @@ function credits(act: HomeActions): HTMLElement[] {
     el('div', { className: 'credits' }, github, kofi)];
 }
 
+/** A word from the author, above the changelog. */
+const authorNote = (): HTMLElement[] => {
+  const note = CHANGES.find(c => c.note)?.note;
+  return note ? [el('section', { className: 'author' }, el('h3', { textContent: 'Un mensaje de Renas' }), ...note.map(t => el('p', { textContent: t })))] : [];
+};
+
 const changes = (installed: string): HTMLElement[] => CHANGES.map(change =>
-  el('article', { className: 'change' },
+  el('article', { className: change.launch ? 'change launch' : 'change' },
     el('h3', {}, `${change.version} · ${change.title}`),
+    ...(change.launch ? [Object.assign(el('button', { className: 'party', type: 'button', textContent: '🎉 Lanzar confeti' }), { onclick: () => confetti() })] : []),
     el('small', { textContent: change.version === installed ? `${change.date}, la que tienes` : change.date }),
     el('ul', {}, ...change.items.map(item => el('li', { textContent: item })))));
 

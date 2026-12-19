@@ -9,6 +9,7 @@ const SLIDES = [
   { title: 'Tu mesa de referencias', text: 'Pega o arrastra imágenes a un canvas sin límites y dibuja encima.', shot: 'canvas' },
   { title: 'Todo a mano en Inicio', text: 'Arrastra cualquier cosa sobre otra para crear carpetas, o llévala a un canvas.', shot: 'inicio' },
   { title: 'Ordena por capas', text: 'Agrupa, oculta, bloquea o pasa a monocromo cada capa.', shot: 'capas' },
+  { title: 'Vector o píxeles', text: 'Dibuja con trazos que se mueven y escalan, o pinta en píxeles como en una app de dibujo. Cada uno en su capa.', shot: 'pixeles' },
   { title: 'Preséntate', text: 'Se guarda en tu PC. Puedes cambiarlo cuando quieras.', shot: '' },
 ];
 
@@ -27,7 +28,12 @@ export function openWelcome(start: Profile, done: (p: Profile) => void, mode: 'f
   let back = false;
   const go = (next: number) => { back = next < page; page = next; draw(); };
 
-  const close = (result: Profile) => { root.hidden = true; root.replaceChildren(); done(result); };
+  const close = (result: Profile) => {
+    const finish = () => { root.classList.remove('closing'); root.hidden = true; root.replaceChildren(); done(result); };
+    if (document.documentElement.dataset.motion === 'off') return finish();
+    root.classList.add('closing');
+    setTimeout(finish, 260);
+  };
 
   function form() {
     const preview = el('button', { className: 'photo', type: 'button', title: 'Subir foto', 'aria-label': 'Subir foto' });

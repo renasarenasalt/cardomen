@@ -9,7 +9,7 @@ beforeEach(() => {
 
 describe('the banner on Inicio', () => {
   it('starts with the app\'s own wording and water', () => {
-    expect(loadCover()).toEqual({ title: '', text: '', look: 'laguna', image: null, hidden: false });
+    expect(loadCover()).toEqual({ title: '', text: '', look: 'cardumen', image: null, hidden: false, todo: true });
   });
 
   it('remembers what was changed', () => {
@@ -20,7 +20,7 @@ describe('the banner on Inicio', () => {
 
   it('survives a damaged value', () => {
     data.set('portada', '{no');
-    expect(loadCover().look).toBe('laguna');
-    expect(lookOf({ ...loadCover(), look: 'ya-no-existe' }).id).toBe('laguna');
+    expect(loadCover().look).toBe('cardumen');
+    expect(lookOf({ ...loadCover(), look: 'ya-no-existe' }).id).toBe('cardumen');
   });
 });

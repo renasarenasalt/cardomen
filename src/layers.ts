@@ -14,6 +14,7 @@ export type LayerActions = {
   selection: () => string[];
   flatten: (layerId: string) => void;
   toPixels: (layerId: string) => void;
+  miniature: (layerId: string) => void;
   drop: (keys: string[], layerId: string) => void;
   close: () => void;
 };
@@ -90,6 +91,7 @@ export function renderLayers(root: HTMLElement, menu: HTMLElement, act: LayerAct
         { label: 'Enviar al fondo', disabled: at === 0, run: () => change(() => board.moveLayer(layer.id, 0)) },
         { label: 'Combinar con la de abajo', disabled: at === 0, run: () => change(() => board.mergeDown(layer.id)) },
         { label: 'Aplanar (a una imagen)', disabled: !count || !!layer.raster, run: () => act.flatten(layer.id) },
+        { label: 'Vista en miniatura', disabled: !count, run: () => act.miniature(layer.id) },
         { label: 'Convertir a píxeles', disabled: !!layer.raster, run: () => act.toPixels(layer.id) },
         null,
         { label: 'Eliminar capa', keys: 'Supr', danger: true, run: () => change(() => board.removeLayer(layer.id)) },

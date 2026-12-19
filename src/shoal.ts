@@ -1,9 +1,9 @@
 /** The school of fish on the greeting: a ball of them turning on itself. */
 import { el } from './dom';
 
-const W = 420, H = 320, LAP = 8, TAU = Math.PI * 2;
-const BODY = 'M-44-6C-34-11-26-15-16-17L-12-27C-2-27 6-23 12-19C38-18 56-10 67 0C54 12 32 19 8 19L-6 29L-13 18C-27 16-36 11-44 6L-73 21C-66 11-63 5-63 0C-63-5-66-11-73-21Z';
-const GILL = 'M32-15C24-6 24 8 32 17';
+export const W = 420, H = 320, LAP = 8, TAU = Math.PI * 2;
+export const BODY = 'M-44-6C-34-11-26-15-16-17L-12-27C-2-27 6-23 12-19C38-18 56-10 67 0C54 12 32 19 8 19L-6 29L-13 18C-27 16-36 11-44 6L-73 21C-66 11-63 5-63 0C-63-5-66-11-73-21Z';
+export const GILL = 'M32-15C24-6 24 8 32 17';
 
 export type Swimmer = { phase: number; height: number; reach: number; size: number; wag: number };
 
@@ -39,7 +39,7 @@ export function shoal(): HTMLElement {
   const g = canvas.getContext('2d');
   if (!g) return box;
   const body = new Path2D(BODY), gill = new Path2D(GILL), school = makeSchool();
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
 
   const draw = (t: number) => {
     const scale = (canvas.clientWidth || W) / W * devicePixelRatio;

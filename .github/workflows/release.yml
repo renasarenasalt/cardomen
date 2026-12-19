@@ -32,7 +32,12 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npm test
-      - run: node scripts/version.mjs ${{ github.run_number }}
+      # The very first release of 1.0 is exactly 1.0.0; every later one is 1.0.<run number>.
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then node scripts/version.mjs ${{ github.run_number }}; else node scripts/version.mjs 0; fi
       # Without both halves of the signing key nothing is released: only check that the installer builds.
       - id: key
         shell: bash
