@@ -20,6 +20,7 @@ import { readImage, sourceKey } from './store';
 import { corners, rotateHandle } from './transform';
 import type { Camera } from './camera';
 import { boundsOf, type Rect } from './select';
+import { canvasOf, DENSITY, TILE } from './raster';
 
 /** Color of selection outlines; the theme sets it. */
 let chosenColor = '#f4f1f6';
@@ -186,6 +187,10 @@ export async function createRenderer(host: HTMLElement) {
 
   return {
     live,
+    /** A tile that was read after it was first drawn needs drawing again. */
+    invalidate(id: string) { drawn.delete(id); },
+    /** A tile's canvas changed under the same picture: send it to the screen again. */
+    touch(id: string) { const n = nodes.get(id); if (n instanceof Sprite) n.texture.source.update(); },
     /** Shows a soft or one-sided stroke while it is drawn. */
     wet(stroke: StrokeData) {
       dry();
@@ -271,13 +276,23 @@ export async function createRenderer(host: HTMLElement) {
           else if (item.kind === 'stroke') { const g = new Graphics(); drawStroke(g, tone(item)); node = g; }
           else if (item.kind === 'pixels') { const g = new Graphics(); drawPixels(g, tone(item)); node = g; }
           else if (item.kind === 'shape') node = shapeNode(tone(item), item.id !== hidden);
+          else if (item.kind === 'raster') {
+            const tile = canvasOf(item);
+            if (tile) {
+              const sprite = new Sprite(Texture.from(tile, true));
+              sprite.position.set(item.tx * TILE, item.ty * TILE);
+              sprite.scale.set(1 / DENSITY);
+              node = sprite;
+              rasters.add(node);
+            } else node = new Container();
+          }
           else if (item.kind === 'card') node = !info ? new Container() : texture ? videoNode(info, texture) : cardNode(info);
           else if (texture) {
             const gif = gifs.get(sourceKey(item.source));
             node = gif ? new GifSprite({ source: gif }) : new Sprite(texture);
           }
           else node = new Graphics().rect(0, 0, 100, 100).fill('#2a2d32');
-          if (mono && (item.kind === 'image' || (item.kind === 'card' && texture))) node.filters = [monochrome];
+          if (mono && (item.kind === 'image' || item.kind === 'raster' || (item.kind === 'card' && texture))) node.filters = [monochrome];
           drawn.set(item.id, item);
           looks.set(item.id, signature);
           nodes.set(item.id, node);

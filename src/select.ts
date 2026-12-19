@@ -5,10 +5,12 @@ import { isLine } from './shapes';
 import { fillHit } from './fill';
 import { mapRings } from './zone';
 import { contains, corners } from './transform';
+import { TILE } from './raster';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 function itemBounds(item: Item): Rect {
+  if (item.kind === 'raster') return { x: item.tx * TILE, y: item.ty * TILE, w: TILE, h: TILE };
   const reach = item.kind === 'stroke' || isLine(item) ? item.size / 2 : 0;
   const points: number[][] = item.kind === 'stroke' ? item.points
     : item.kind === 'pixels' ? item.cells.flatMap(([cx, cy]) => [
@@ -44,6 +46,7 @@ function touches(item: Item, p: Point, reach: number): boolean {
     p.x >= item.x + cx * item.cell - reach && p.x <= item.x + (cx + 1) * item.cell + reach &&
     p.y >= item.y + cy * item.cell - reach && p.y <= item.y + (cy + 1) * item.cell + reach);
   if (item.kind === 'fill') return fillHit(item, p.x, p.y);
+  if (item.kind === 'raster') return false;
   // A click inside a box selects it, so its label is easy to reach.
   return (!isLine(item) && contains(item, p)) || shapeHit(item, p, reach);
 }
@@ -52,12 +55,14 @@ export const hit = (items: Item[], p: Point, reach: number): Item | undefined =>
   [...items].reverse().find(i => touches(i, p, reach));
 
 export function translate(item: Item, dx: number, dy: number): Item {
+  if (item.kind === 'raster') return item;
   if (item.kind !== 'stroke') return { ...item, x: item.x + dx, y: item.y + dy };
   const clip = item.clip && mapRings(item.clip, (x, y) => [x + dx, y + dy]);
   return { ...item, clip, points: item.points.map(([x, y, p]) => [x + dx, y + dy, p]) };
 }
 
 export function scaleItem(item: Item, anchor: Point, k: number): Item {
+  if (item.kind === 'raster') return item;
   const sx = (x: number) => anchor.x + (x - anchor.x) * k;
   const sy = (y: number) => anchor.y + (y - anchor.y) * k;
   if (item.kind === 'stroke') {

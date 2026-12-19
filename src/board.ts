@@ -10,7 +10,8 @@ import { contains } from './transform';
 
 export type StrokeData = { color: string; size: number; pressure: boolean; points: [number, number, number][]; nib?: 'soft' | 'side'; clip?: Ring[] };
 export type Source = { kind: 'file'; name: string } | { kind: 'link'; url: string; page: string; title: string };
-export type ImageData = { source: Source; x: number; y: number; w: number; h: number; rot?: number; flip?: boolean };
+/** `float` marks a picture lifted from a pixel layer, waiting to be painted back. */
+export type ImageData = { source: Source; x: number; y: number; w: number; h: number; rot?: number; flip?: boolean; float?: boolean };
 export type ShapeData = {
   shape: 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow' | 'text';
   x: number; y: number; w: number; h: number; color: string; size: number; font: number;
@@ -18,14 +19,15 @@ export type ShapeData = {
 };
 /** A note or a file that is not a picture. `ref` is the note id or the file name. */
 export type CardData = { card: 'note' | 'video' | 'audio' | 'pdf'; ref: string; title: string; text?: string; x: number; y: number; w: number; h: number };
-export type Layer = { id: string; name: string; hidden?: boolean; locked?: boolean; mono?: boolean; blend?: Blend };
+/** A pixel layer holds painted tiles instead of objects. */
+export type Layer = { id: string; name: string; hidden?: boolean; locked?: boolean; mono?: boolean; blend?: Blend; raster?: boolean };
 export const BASE_LAYER = 'base';
 /** Cells are grid positions from (x, y), each `cell` wide. */
 export type PixelData = { color: string; x: number; y: number; cell: number; cells: Cell[] };
 /** Items without a layer belong to the first one. */
 export type Item = { id: string; layer?: string } & (
   ({ kind: 'stroke' } & StrokeData) | ({ kind: 'image' } & ImageData) | ({ kind: 'shape' } & ShapeData) | ({ kind: 'pixels' } & PixelData)
-  | ({ kind: 'card' } & CardData) | ({ kind: 'fill' } & FillData));
+  | ({ kind: 'card' } & CardData) | ({ kind: 'fill' } & FillData) | ({ kind: 'raster' } & { tx: number; ty: number; data: string }));
 
 function distToSegment(p: Point, a: number[], b: number[]): number {
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -64,6 +66,7 @@ export function validItem(i: any): i is Item {
     || (i.kind === 'shape' && typeof i.shape === 'string' && Number.isFinite(i.x + i.y + i.w + i.h))
     || (i.kind === 'pixels' && Array.isArray(i.cells) && i.cell > 0)
     || (i.kind === 'card' && typeof i.card === 'string' && Number.isFinite(i.x + i.y + i.w + i.h))
+    || (i.kind === 'raster' && Number.isInteger(i.tx) && Number.isInteger(i.ty) && typeof i.data === 'string' && i.data.startsWith('data:image/png'))
     || (i.kind === 'fill' && typeof i.color === 'string' && Array.isArray(i.rings) && Number.isFinite(i.x + i.y + i.w + i.h));
 }
 
@@ -131,8 +134,40 @@ export class Board {
 
   /** What the pointer can pick, move or erase. */
   touchable(): Item[] {
-    if (!this.layers.some(l => l.hidden || l.locked)) return this.items;
-    return this.items.filter(i => { const l = this.layerOf(i); return !l.hidden && !l.locked; });
+    // Painted tiles are not objects: they are not picked, moved or selected.
+    return this.items.filter(i => { const l = this.layerOf(i); return i.kind !== 'raster' && !l.hidden && !l.locked; });
+  }
+
+  /** The painted tiles that can be edited right now. */
+  tiles(): Extract<Item, { kind: 'raster' }>[] {
+    return this.items.filter((i): i is Extract<Item, { kind: 'raster' }> => { const l = i.kind === 'raster' ? this.layerOf(i) : null; return !!l && !l.hidden && !l.locked; });
+  }
+
+  /** Puts painted tiles in a layer, or takes them out when `data` is null: one undo step. */
+  setTiles(layer: string, tiles: { id: string; tx: number; ty: number; data: string | null }[], fresh = true) {
+    if (fresh) this.save();
+    const byId = new Map(tiles.map(t => [t.id, t]));
+    const kept = this.items.flatMap((i): Item[] => {
+      const t = byId.get(i.id);
+      if (!t) return [i];
+      return t.data === null ? [] : [{ ...i, data: t.data } as Item];
+    });
+    const had = new Set(this.items.map(i => i.id));
+    const added = tiles.filter(t => t.data !== null && !had.has(t.id)).map((t): Item => ({ kind: 'raster', id: t.id, layer, tx: t.tx, ty: t.ty, data: t.data! }));
+    this.commit([...kept, ...added]);
+  }
+
+  /** Adds ready-made items to the drawing. No undo step: call checkpoint() first. */
+  putItems(items: Item[]) { this.commit([...this.items, ...items]); }
+
+  /** Removes items. No undo step: call checkpoint() first. */
+  discard(ids: string[]) { const gone = new Set(ids); this.commit(this.items.filter(i => !gone.has(i.id))); }
+
+  /** A layer's objects become painted tiles, in one undo step. */
+  convertLayer(id: string, gone: string[], tiles: { id: string; tx: number; ty: number; data: string }[]) {
+    this.layers = this.layers.map(l => (l.id === id ? { ...l, raster: true } : l));
+    const out = new Set(gone);
+    this.commit([...this.items.filter(i => !out.has(i.id)), ...tiles.map((t): Item => ({ kind: 'raster', id: t.id, layer: id, tx: t.tx, ty: t.ty, data: t.data }))]);
   }
 
   isMono(item: Item): boolean { return !!this.layerOf(item).mono; }
@@ -215,9 +250,9 @@ export class Board {
   }
 
   /** A new empty layer above the active one, which it replaces as active. */
-  addLayer(name = this.freeName()): Layer {
+  addLayer(name = this.freeName(), raster = false): Layer {
     this.save();
-    const layer = { id: crypto.randomUUID(), name };
+    const layer: Layer = { id: crypto.randomUUID(), name, ...(raster ? { raster: true } : {}) };
     const at = this.layers.findIndex(l => l.id === this.active);
     this.layers = [...this.layers.slice(0, at + 1), layer, ...this.layers.slice(at + 1)];
     this.active = layer.id;
@@ -297,7 +332,7 @@ export class Board {
     const inside = this.itemsOf(id);
     this.active = id;
     const layer = this.addLayer(`${source.name} copia`);
-    this.layers = this.layers.map(l => (l.id === layer.id ? { ...l, blend: source.blend, mono: source.mono } : l));
+    this.layers = this.layers.map(l => (l.id === layer.id ? { ...l, blend: source.blend, mono: source.mono, raster: source.raster } : l));
     this.commit([...this.items, ...this.copies(inside, 0).map(i => ({ ...i, layer: layer.id }) as Item)]);
     return layer;
   }

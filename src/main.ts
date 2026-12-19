@@ -35,6 +35,7 @@ import { libraryState, renderLibrary } from './screens/library';
 import { draggedCapture } from './drop';
 import { setupSearch } from './searchbox';
 import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './select';
+import { aim, blankTile, DENSITY, TILE, canvasOf, ensure, forget, isBlank, keep, onRasterLoad, tileBox, tilesIn, type RasterItem } from './raster';
 import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
 import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
@@ -43,7 +44,7 @@ import { createUpdates, type Updates } from './updates';
 import { tauriSource } from './tauri-updates';
 import { hex, inkOn } from './color';
 import { keepColor, renderColors } from './colors-panel';
-import { paintAll, ringsPath } from './paint';
+import { paintAll, ringsPath, paintFill, paintItem } from './paint';
 import { renderNotes } from './screens/notes-panel';
 import { palette as paletteOf } from './palette';
 import { contains, corners, resizeFromCorner, rotateHandle, rotationTo } from './transform';
@@ -78,7 +79,7 @@ type Screen = 'canvas' | 'home' | 'library' | 'details';
 let screen: Screen = 'canvas';
 let actionStart = 0;
 type Action =
-  | { type: 'draw'; stroke: StrokeData }
+  | { type: 'draw'; stroke: StrokeData; toPixels: boolean }
   | { type: 'pan'; last: Point }
   | { type: 'move'; from: Item[]; start: Point; started: boolean }
   | { type: 'scale'; from: Item[]; anchor: Point; reach: number; started: boolean }
@@ -281,7 +282,8 @@ stage.addEventListener('pointerdown', e => {
   else if (current === 'pen' || current === 'soft' || current === 'side') {
     // The soft brushes are wider than the pencil at the same setting, or their shading would not show.
     const nib = current === 'pen' ? undefined : current;
-    action = { type: 'draw', stroke: { color, size: (size * (nib ? 3 : 1)) / camera.zoom, pressure: e.pointerType === 'pen', points: [point(e)], nib, clip: zone ?? undefined } };
+    layerForMode();
+    action = { type: 'draw', toPixels: !!board.layers.find(l => l.id === board.active)?.raster, stroke: { color, size: (size * (nib ? 3 : 1)) / camera.zoom, pressure: e.pointerType === 'pen', points: [point(e)], nib, clip: zone ?? undefined } };
     showStroke(action.stroke);
     $('#hint').hidden = true;
   } else if (current === 'pixel') {
@@ -419,7 +421,14 @@ function finish(e: PointerEvent) {
     if (item?.kind === 'card' && item.card === 'video'
       && Math.hypot(at.x - item.x - item.w / 2, at.y - item.y - item.h / 2) <= PLAY * item.w / CARD_SIZE.video[0]) openCard(item);
   }
-  if (action?.type === 'draw') { board.addStroke(action.stroke); view.clearLive(); }
+  if (action?.type === 'draw') {
+    if (action.toPixels) {
+      const mark: Item = { kind: 'stroke', id: 'live', ...action.stroke };
+      void paintTiles(board.active, boundsOf([mark])!, g => paintItem(g, mark, NO_ENV)).then(() => { view.clearLive(); refresh(); });
+    }
+    else { board.addStroke(action.stroke); view.clearLive(); }
+  }
+  if (action?.type === 'erase') commitErase();
   if (action?.type === 'paint') { if (action.data.cells.length) board.addPixels(action.data); view.clearLive(); }
   if (action?.type === 'zone') void closeZone(action.points);
   if (action?.type === 'shape') finishShape(action.data, action.start);
@@ -522,7 +531,9 @@ const erase = (at: Point) => {
   const steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.y - from.y) / (radius * 0.6)));
   for (let k = 1; k <= steps; k++) {
     const q = { x: from.x + ((at.x - from.x) * k) / steps, y: from.y + ((at.y - from.y) * k) / steps };
-    if ((!zone || insideRings(zone, q.x, q.y)) && board.eraseAt(q, radius, !erased)) erased = true;
+    if (zone && !insideRings(zone, q.x, q.y)) continue;
+    if (board.eraseAt(q, radius, !erased)) erased = true;
+    eraseTiles(q, radius);
   }
   eraseFrom = at;
 };
@@ -614,8 +625,188 @@ async function areaAt(world: Point, tuck: number) {
   return rings.length ? { rings, empty: found.empty } : null;
 }
 
+
+// ---- pixel layers ----
+type Mode = 'vector' | 'pixel';
+let mode: Mode = (() => { try { return localStorage.getItem('cardomen-mode') === 'pixel' ? 'pixel' : 'vector'; } catch { return 'vector'; } })();
+const NO_ENV = { picture: () => null, card: () => { throw new Error('no cards here'); } };
+
+function setMode(next: Mode) {
+  mode = next;
+  try { localStorage.setItem('cardomen-mode', next); } catch { /* it just is not remembered */ }
+  all('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
+  if (screen === 'canvas') { layerForMode(); refresh(); }
+}
+all('[data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode as Mode); b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); });
+
+/** Makes sure the active layer is of the kind in use: its own, the nearest one of that kind, or a new one. */
+function layerForMode() {
+  const wantPixels = mode === 'pixel';
+  const active = board.layers.find(l => l.id === board.active);
+  if (active && !!active.raster === wantPixels && !active.locked) return;
+  const pick = [...board.layers].reverse().find(l => !!l.raster === wantPixels && !l.locked && !l.hidden);
+  if (pick) board.active = pick.id;
+  else board.addLayer(wantPixels ? `Píxeles ${board.layers.filter(l => l.raster).length + 1}` : undefined, wantPixels);
+}
+
+onRasterLoad(id => { view.invalidate(id); refresh(); });
+
+/** Paints into the tiles a box touches, on a pixel layer. One undo step unless `fresh` is false. */
+async function paintTiles(layerId: string, box: Rect, draw: (g: CanvasRenderingContext2D) => void, how: 'paint' | 'erase' = 'paint', fresh = true) {
+  const target = board;
+  const pad = 4;
+  const changes: { id: string; tx: number; ty: number; data: string | null }[] = [];
+  for (const [tx, ty] of tilesIn({ x: box.x - pad, y: box.y - pad, w: box.w + 2 * pad, h: box.h + 2 * pad })) {
+    const have = target.items.find((i): i is RasterItem => i.kind === 'raster' && i.layer === layerId && i.tx === tx && i.ty === ty);
+    if (have) await ensure(have);
+    const canvas = (have && canvasOf(have)) || blankTile();
+    const g = canvas.getContext('2d')!;
+    g.save();
+    aim(g, tx, ty);
+    g.globalCompositeOperation = how === 'erase' ? 'destination-out' : 'source-over';
+    draw(g);
+    g.restore();
+    const id = have?.id ?? crypto.randomUUID();
+    const data = isBlank(canvas) ? null : canvas.toDataURL('image/png');
+    if (data) keep(id, data, canvas); else forget(id);
+    if (data || have) changes.push({ id, tx, ty, data });
+  }
+  if (changes.length) target.setTiles(layerId, changes, fresh);
+}
+
+/** The eraser, on every visible pixel layer. Tiles change on screen at once and are kept on release. */
+const wiped = new Set<string>();
+function eraseTiles(at: Point, radius: number) {
+  for (const item of board.tiles()) {
+    const box = tileBox(item.tx, item.ty);
+    if (at.x + radius < box.x || at.x - radius > box.x + box.w || at.y + radius < box.y || at.y - radius > box.y + box.h) continue;
+    const canvas = canvasOf(item);
+    if (!canvas) continue;
+    const g = canvas.getContext('2d')!;
+    g.save();
+    aim(g, item.tx, item.ty);
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath();
+    g.arc(at.x, at.y, radius, 0, 7);
+    g.fill();
+    g.restore();
+    wiped.add(item.id);
+    view.touch(item.id);
+  }
+}
+function commitErase() {
+  if (!wiped.size) return;
+  const byLayer = new Map<string, { id: string; tx: number; ty: number; data: string | null }[]>();
+  for (const id of wiped) {
+    const item = board.items.find((i): i is RasterItem => i.id === id && i.kind === 'raster');
+    const canvas = item && canvasOf(item);
+    if (!item || !canvas) continue;
+    const data = isBlank(canvas) ? null : canvas.toDataURL('image/png');
+    if (data) keep(id, data, canvas); else forget(id);
+    const list = byLayer.get(item.layer ?? board.layers[0].id) ?? [];
+    list.push({ id, tx: item.tx, ty: item.ty, data });
+    byLayer.set(item.layer ?? board.layers[0].id, list);
+  }
+  wiped.clear();
+  let fresh = !erased;
+  for (const [layer, list] of byLayer) { board.setTiles(layer, list, fresh); fresh = false; }
+}
+
+/** Turns what a vector layer holds into paint. */
+async function toPixels(layerId: string) {
+  const target = board;
+  const layer = target.layers.find(l => l.id === layerId);
+  if (!layer || layer.raster) return notice('Esa capa ya es de píxeles');
+  const items = target.itemsOf(layerId).filter(i => i.kind !== 'card');
+  if (!items.length) { target.setLayer(layerId, { raster: true }); return refresh(); }
+  const pictures = new Map<string, ImageBitmap>();
+  for (const i of items) if (i.kind === 'image') {
+    try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* left out */ }
+  }
+  const env = { picture: (i: { id: string }) => pictures.get(i.id) ?? null, card: NO_ENV.card, mono: () => false };
+  target.checkpoint();
+  const box = boundsOf(items)!;
+  const tiles: Awaited<ReturnType<typeof tilesFor>> = await tilesFor(box, g => paintAll(g, items, env, () => layer));
+  pictures.forEach(p => p.close());
+  target.convertLayer(layerId, items.map(i => i.id), tiles);
+  selected = new Set();
+  refresh();
+  notice('Capa convertida a píxeles', { label: 'Deshacer', run: undo });
+}
+/** Paints into fresh tiles and gives them back, without touching the drawing. */
+async function tilesFor(box: Rect, draw: (g: CanvasRenderingContext2D) => void) {
+  const out: { id: string; tx: number; ty: number; data: string }[] = [];
+  for (const [tx, ty] of tilesIn({ x: box.x - 4, y: box.y - 4, w: box.w + 8, h: box.h + 8 })) {
+    const canvas = blankTile();
+    const g = canvas.getContext('2d')!;
+    aim(g, tx, ty);
+    draw(g);
+    if (isBlank(canvas)) continue;
+    const id = crypto.randomUUID(), data = canvas.toDataURL('image/png');
+    keep(id, data, canvas);
+    out.push({ id, tx, ty, data });
+  }
+  return out;
+}
+
+/** Takes the painted pixels inside the zone (or the whole layer) out as a picture that can be moved, turned and scaled. */
+async function liftPixels() {
+  const target = board;
+  const layer = target.layers.find(l => l.id === target.active);
+  if (!layer?.raster) return notice('Elige una capa de píxeles para levantar su pintura');
+  const tiles = target.items.filter((i): i is RasterItem => i.kind === 'raster' && i.layer === layer.id);
+  if (!tiles.length) return notice('Esa capa está vacía');
+  await Promise.all(tiles.map(ensure));
+  const rings = zone ?? (() => {
+    const all = boundsOf(tiles)!;
+    return [[[all.x, all.y], [all.x + all.w, all.y], [all.x + all.w, all.y + all.h], [all.x, all.y + all.h]] as [number, number][]];
+  })();
+  const flat = rings.flat();
+  const x = Math.min(...flat.map(p => p[0])), y = Math.min(...flat.map(p => p[1]));
+  const w = Math.max(...flat.map(p => p[0])) - x, h = Math.max(...flat.map(p => p[1])) - y;
+  if (w < 1 || h < 1) return;
+  const lifted = el('canvas', { width: Math.ceil(w * DENSITY), height: Math.ceil(h * DENSITY) });
+  const g = lifted.getContext('2d')!;
+  g.scale(DENSITY, DENSITY);
+  g.translate(-x, -y);
+  for (const t of tiles) { const c = canvasOf(t); if (c) g.drawImage(c, t.tx * TILE, t.ty * TILE, TILE, TILE); }
+  g.globalCompositeOperation = 'destination-in';
+  ringsPath(g, rings);
+  g.fill('evenodd');
+  if (isBlank(lifted)) return notice('No hay pintura dentro de la zona');
+  const source = await keepImage(await toBlob(lifted, 'image/png'));
+  await view.load(source);
+  target.checkpoint();
+  await paintTiles(layer.id, { x, y, w, h }, c => { ringsPath(c, rings); c.fill('evenodd'); }, 'erase', false);
+  const item: Item = { kind: 'image', id: crypto.randomUUID(), layer: layer.id, source, x, y, w, h, float: true };
+  target.putItems([item]);
+  setZone(null);
+  setTool('move');
+  selected = new Set([item.id]);
+  refresh();
+  notice('Mueve, escala o gira (H voltea, R gira 90°). Enter para aplicar.');
+}
+
+/** Paints the lifted pictures back into their layer. */
+async function applyFloating() {
+  const target = board;
+  const floats = target.items.filter((i): i is Extract<Item, { kind: 'image' }> => i.kind === 'image' && !!i.float);
+  if (!floats.length) return;
+  target.checkpoint();
+  for (const item of floats) {
+    const bitmap = await createImageBitmap(await readImage(item.source));
+    const box = boundsOf([item])!;
+    await paintTiles(item.layer ?? target.active, box, g => paintItem(g, item, { ...NO_ENV, picture: () => bitmap }), 'paint', false);
+    bitmap.close();
+  }
+  target.discard(floats.map(i => i.id));
+  selected = new Set();
+  refresh();
+}
+
 /** The bucket: fills the area around the click. */
 async function pour(world: Point) {
+  layerForMode();
   const target = board;
   if (zone && !insideRings(zone, world.x, world.y)) return notice('Fuera de la zona. Pulsa Esc para quitarla.');
   const under = hit(target.touchable(), world, 0);
@@ -625,7 +816,8 @@ async function pour(world: Point) {
   const found = await areaAt(world, 2);
   const fill = found && toFill(found.rings, color);
   if (!fill) return;
-  target.addFill(fill, found.empty && !zone);
+  if (target.layers.find(l => l.id === target.active)?.raster) await paintTiles(target.active, boundsOf([{ kind: 'fill', id: 'f', ...fill }])!, g => paintFill(g, fill, color));
+  else target.addFill(fill, found.empty && !zone);
   $('#hint').hidden = true;
   refresh();
 }
@@ -819,12 +1011,15 @@ function drawLayers(force = false) {
     board: () => board,
     changed: () => { selected = new Set(chosen().map(i => i.id)); loadTextures(board); refresh(); },
     select: layerId => {
+      const picked = board.layers.find(l => l.id === layerId);
+      if (picked && (mode === 'pixel') !== !!picked.raster) { mode = picked.raster ? 'pixel' : 'vector'; all('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode))); }
       // While moving things, picking a layer takes all of it, so it moves as one group.
       if (tool === 'move') selected = new Set(board.touchable().filter(i => board.layerOf(i).id === layerId).map(i => i.id));
       refresh();
     },
     selection: () => [...selected],
     flatten: layerId => void flatten(layerId),
+    toPixels: layerId => void toPixels(layerId),
     drop: (keys, layerId) => {
       board.active = layerId;
       allThings(library, session).filter(t => keys.includes(t.key) && !t.tab).forEach((thing, n) => placeThing(thing, middle(), n * 32));
@@ -878,6 +1073,7 @@ async function flatten(layerId: string) {
   const target = board;
   const layer = target.layers.find(l => l.id === layerId);
   if (!layer) return;
+  if (layer.raster) return notice('Esa capa ya es de píxeles');
   const items = target.itemsOf(layerId).filter(i => i.kind !== 'card');
   if (!items.length) return notice('No hay nada que aplanar en esta capa');
   try {
@@ -1314,6 +1510,7 @@ function syncNoteCards(id: string) {
 const arriving = new Set<string>();
 function loadArrived(target: Board) {
   for (const item of target.items) {
+    if (item.kind === 'raster') { void ensure(item); continue; }
     const source = pictureOf(item, library);
     if (!source) continue;
     const key = sourceKey(source);
@@ -1333,7 +1530,7 @@ const room = setupRoom({
   beforeShare: syncNoteCards,
   hooks: canvas => ({
     board: () => boards.get(canvas()) ?? null,
-    outgoing: items => items.map(i => {
+    outgoing: items => items.filter(i => i.kind !== 'raster').map(i => {
       const note = i.kind === 'card' && i.card === 'note' ? library.notes.find(n => n.id === i.ref) : undefined;
       return note ? { ...i, title: note.title, text: note.text } as Item : i;
     }),
@@ -1473,6 +1670,9 @@ const appCommands = (): Command[] => [
     { label: 'Capa nueva', run: onCanvas(() => { board.addLayer(); refresh(); }) },
     { label: 'Agrupar seleccion', keys: 'Ctrl+G', disabled: !selected.size, run: onCanvas(groupSelection) },
     { label: 'Aplanar capa activa', run: onCanvas(() => void flatten(board.active)) },
+    { label: 'Convertir capa activa a píxeles', run: onCanvas(() => void toPixels(board.active)) },
+    { label: 'Levantar pintura para transformar', run: onCanvas(() => void liftPixels()) },
+    { label: 'Aplicar lo levantado', keys: 'Enter', disabled: !board.items.some(i => i.kind === 'image' && i.float), run: onCanvas(() => void applyFloating()) },
   ] },
   { label: 'Herramientas', sub: TOOLS.map(([id, label, keys]) => ({ label, keys, run: onCanvas(() => setTool(id)) })) },
   { label: 'Ver', sub: [
@@ -1597,6 +1797,7 @@ addEventListener('keydown', e => {
   else if (ctrl && key === 'g') { e.preventDefault(); groupSelection(); }
   else if (ctrl) return;
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
+  else if (e.key === 'Enter' && board.items.some(i => i.kind === 'image' && i.float)) { e.preventDefault(); void applyFloating(); }
   else if (e.key === 'Escape') { if (notesOpen) showNotes(false); else if (zone) setZone(null); selected = new Set(); refresh(); }
   else if (key === 'n') { e.preventDefault(); newNote(pointer); }
   else if (key === 'i') startPick();

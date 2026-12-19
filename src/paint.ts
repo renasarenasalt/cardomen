@@ -10,6 +10,7 @@ import type { FillData, Ring } from './fill';
 import { mapRings } from './zone';
 import { alphaOf, paintNib } from './nib';
 import { cardLines, type CardInfo } from './cards';
+import { canvasOf, TILE } from './raster';
 
 export type PaintContext = {
   picture: (item: Extract<Item, { kind: 'image' }>) => CanvasImageSource | null;
@@ -115,6 +116,9 @@ export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintCon
       g.textBaseline = 'middle';
       lines.forEach((line, i) => g.fillText(line, at.x, at.y + (i - (lines.length - 1) / 2) * item.font * 1.25));
     }
+  } else if (item.kind === 'raster') {
+    const tile = canvasOf(item);
+    if (tile) g.drawImage(tile, item.tx * TILE, item.ty * TILE, TILE, TILE);
   } else if (item.kind === 'fill') {
     paintFill(g, item, tone(item.color));
   } else if (item.nib) {

@@ -629,3 +629,8 @@ p.made{margin:0 0 12px;padding:0}
 #layers .blend{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
 #layers .blend select{flex:1;min-width:0;height:26px;border-radius:8px;border:0;background:var(--soft);color:var(--text);padding:0 8px}
 #layers .blend option{background:var(--panel)}
+
+#mode{position:absolute;left:14px;top:12px;z-index:5;display:flex;gap:2px;padding:3px;background:var(--float);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 18px #0007}
+#mode button{height:26px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12.5px;transition:background .18s,color .18s}
+#mode button:hover{color:var(--text)}
+#mode button[aria-pressed=true]{background:var(--accent);color:#1b1a1e;font-weight:600}

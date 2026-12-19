@@ -13,6 +13,7 @@ export type LayerActions = {
   select: (layerId: string) => void;
   selection: () => string[];
   flatten: (layerId: string) => void;
+  toPixels: (layerId: string) => void;
   drop: (keys: string[], layerId: string) => void;
   close: () => void;
 };
@@ -61,7 +62,7 @@ export function renderLayers(root: HTMLElement, menu: HTMLElement, act: LayerAct
     const row = el('div', { className: 'layer', role: 'option', tabIndex: 0, draggable: true, 'aria-selected': board.active === layer.id, 'aria-label': layer.name },
       iconButton(layer.hidden ? ICON.eyeOff : ICON.eye, layer.hidden ? 'Mostrar' : 'Ocultar', () => change(() => board.setLayer(layer.id, { hidden: !layer.hidden }))),
       name,
-      el('small', { textContent: String(count) }),
+      el('small', { textContent: layer.raster ? 'px' : String(count), title: layer.raster ? 'Capa de píxeles' : undefined }),
       iconButton(ICON.mono, 'Monocromo', () => change(() => board.setLayer(layer.id, { mono: !layer.mono })), !!layer.mono),
       iconButton(layer.locked ? ICON.lock : ICON.unlock, layer.locked ? 'Desbloquear' : 'Bloquear', () => change(() => board.setLayer(layer.id, { locked: !layer.locked })), !!layer.locked));
     row.onclick = () => { board.active = layer.id; act.select(layer.id); };
@@ -88,7 +89,8 @@ export function renderLayers(root: HTMLElement, menu: HTMLElement, act: LayerAct
         { label: 'Traer arriba del todo', disabled: at === board.layers.length - 1, run: () => change(() => board.moveLayer(layer.id, board.layers.length - 1)) },
         { label: 'Enviar al fondo', disabled: at === 0, run: () => change(() => board.moveLayer(layer.id, 0)) },
         { label: 'Combinar con la de abajo', disabled: at === 0, run: () => change(() => board.mergeDown(layer.id)) },
-        { label: 'Aplanar (a pixeles)', disabled: !count, run: () => act.flatten(layer.id) },
+        { label: 'Aplanar (a una imagen)', disabled: !count || !!layer.raster, run: () => act.flatten(layer.id) },
+        { label: 'Convertir a píxeles', disabled: !!layer.raster, run: () => act.toPixels(layer.id) },
         null,
         { label: 'Eliminar capa', keys: 'Supr', danger: true, run: () => change(() => board.removeLayer(layer.id)) },
       ]);
