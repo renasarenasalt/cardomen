@@ -494,6 +494,24 @@ fn mac_effect(window: &tauri::WebviewWindow) -> &'static str {
     "none"
 }
 
+/// An empty unified toolbar: macOS then centers the traffic lights on the title bar by itself, at the right
+/// height for the system it runs on, instead of at a position that is only right for one version.
+#[cfg(target_os = "macos")]
+fn mac_toolbar(window: &tauri::WebviewWindow) -> Option<()> {
+    use objc2::{MainThreadMarker, MainThreadOnly};
+    use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowToolbarStyle};
+    use objc2_foundation::NSString;
+    let mtm = MainThreadMarker::new()?;
+    let raw: *mut NSWindow = window.ns_window().ok()?.cast();
+    // SAFETY: the pointer is this window's live NSWindow, and this runs on the main thread.
+    let ns = unsafe { raw.as_ref()? };
+    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("cardomen"));
+    ns.setToolbar(Some(&toolbar));
+    ns.setToolbarStyle(NSWindowToolbarStyle::Unified);
+    ns.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    Some(())
+}
+
 /// The menu bar a Mac app is expected to have. Undo, redo and select all are left out on purpose:
 /// the canvas handles those keys itself, and a menu item would take them first.
 fn native_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
@@ -549,6 +567,7 @@ fn main() {
             }
             #[cfg(target_os = "macos")]
             if let Some(window) = _app.get_webview_window("main") {
+                let _ = mac_toolbar(&window);
                 let _ = EFFECT.set(mac_effect(&window));
             }
             Ok(())
