@@ -725,7 +725,7 @@ body.mac{font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans
 body.mac[data-effect=glass],body.mac[data-effect=vibrancy]{border-radius:0}
 body.mac{grid-template-rows:52px minmax(0,1fr)}
 body.mac #window-buttons{display:none}
-body.mac #titlebar{padding-left:82px;padding-right:12px;gap:8px}
+body.mac #titlebar{padding-left:90px;padding-right:12px;gap:8px}
 body.mac button{cursor:default;border-radius:var(--r);transition:background-color .12s ease,box-shadow .12s ease}
 body.mac button:active{background:color-mix(in srgb,var(--text) 16%,transparent)}
 body.mac :focus-visible{outline:3px solid var(--ring);outline-offset:0}
