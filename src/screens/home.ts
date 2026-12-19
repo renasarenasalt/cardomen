@@ -315,16 +315,19 @@ function coverSettings(act: HomeActions): HTMLElement[] {
 }
 
 const GITHUB = 'https://github.com/renasarenasalt';
+const REPO = 'https://github.com/renasarenasalt/cardomen';
 /** Empty until there is a Ko-fi page: the button says so meanwhile. */
 const KOFI = '';
 
 function credits(act: HomeActions): HTMLElement[] {
   const github = el('button', { className: 'credit', textContent: 'GitHub: renasarenasalt' });
   github.onclick = () => act.openPage(GITHUB);
+  const repo = el('button', { className: 'credit', textContent: 'Código: renasarenasalt/cardomen' });
+  repo.onclick = () => act.openPage(REPO);
   const kofi = el('button', { className: 'credit', textContent: KOFI ? 'Apóyame en Ko-fi' : 'Ko-fi (pronto)', disabled: !KOFI });
   kofi.onclick = () => act.openPage(KOFI);
-  return [el('h3', { textContent: 'Créditos' }), el('p', { className: 'muted made', textContent: 'Cardomen está hecho por Renas. Código abierto, licencia GPL-3.0.' }),
-    el('div', { className: 'credits' }, github, kofi)];
+  return [el('h3', { textContent: 'Créditos' }), el('p', { className: 'muted made', textContent: 'Cardomen, creado por Gustavo Arenas (renasarenasalt). Código abierto, GPL-3.0 con términos adicionales (ver NOTICE.md en el repositorio).' }),
+    el('div', { className: 'credits' }, github, repo, kofi)];
 }
 
 /** A word from the author, on Acerca de. */
