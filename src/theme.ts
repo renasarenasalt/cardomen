@@ -17,8 +17,29 @@ export const THEMES: Theme[] = [
 ];
 
 const KEY = 'tema';
+const AUTO_KEY = 'tema-auto';
+
+/** True when the colors follow the system's light or dark appearance. On a Mac that is the starting choice. */
+export function autoTheme(): boolean {
+  try {
+    const saved = localStorage.getItem(AUTO_KEY);
+    if (saved !== null) return saved === '1';
+    return !localStorage.getItem(KEY) && /Mac/i.test(navigator.platform);
+  } catch { return false; }
+}
+
+export function setAutoTheme(on: boolean) {
+  try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
+/** The theme that matches the system right now: Atardecer in dark mode, Niebla in light mode. */
+export function systemTheme(): Theme {
+  const dark = !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return THEMES.find(t => t.id === (dark ? 'atardecer' : 'niebla')) ?? THEMES[0];
+}
 
 export function savedTheme(): Theme {
+  if (autoTheme()) return systemTheme();
   let id = '';
   try { id = localStorage.getItem(KEY) ?? ''; } catch { /* storage unavailable */ }
   return THEMES.find(t => t.id === id) ?? THEMES[0];
@@ -34,5 +55,5 @@ export function applyTheme(theme: Theme) {
   root.style.colorScheme = theme.dark ? 'dark' : 'light';
   root.dataset.theme = theme.id;
   if (theme.dark) delete root.dataset.light; else root.dataset.light = '1';
-  try { localStorage.setItem(KEY, theme.id); } catch { /* storage unavailable */ }
+  if (!autoTheme()) try { localStorage.setItem(KEY, theme.id); } catch { /* storage unavailable */ }
 }

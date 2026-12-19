@@ -11,7 +11,7 @@ import { addFolder, removeFolder, renameFolder, type Library } from '../library'
 import { showMenu, type Command } from '../menu';
 import { accepts, icon } from '../media';
 import { refileCanvases, type Session } from '../session';
-import { THEMES } from '../theme';
+import { systemTheme, THEMES } from '../theme';
 import type { Updates } from '../updates';
 import { updatesPanel } from './updates-panel';
 import { confetti } from '../confetti';
@@ -227,6 +227,14 @@ function appearance(act: HomeActions): HTMLElement[] {
     card.onclick = () => act.setTheme(theme.id);
     return card;
   });
+  const sys = systemTheme();
+  const autoSample = el('i');
+  autoSample.style.background = `linear-gradient(105deg, ${THEMES[0].bg} 50%, ${THEMES.find(t => t.id === 'niebla')!.bg} 50%)`;
+  autoSample.style.setProperty('--p', sys.panel);
+  autoSample.style.setProperty('--a', sys.tone);
+  const autoCard = el('button', { 'aria-pressed': act.theme() === 'auto' }, autoSample, el('b', { textContent: 'Automático' }), el('small', { textContent: 'Claro u oscuro, como el sistema' }));
+  autoCard.onclick = () => act.setTheme('auto');
+  cards.unshift(autoCard);
   const styles = STYLES.map(style => {
     const sample = el('span', { className: `app-sample ${style.id}` });
     sample.innerHTML = FISH;

@@ -36,7 +36,7 @@ import { createRenderer, drawPixels, drawShape, drawStroke, setSelectionColor } 
 import { renderDetails, step, type DetailsState } from './screens/details';
 import { renderTrash } from './screens/trash';
 import { dropTarget, homeState, renderHome } from './screens/home';
-import { applyTheme, savedTheme, THEMES } from './theme';
+import { applyTheme, autoTheme, savedTheme, setAutoTheme, systemTheme, THEMES } from './theme';
 import { KEYS_TYPE, libraryState, renderLibrary } from './screens/library';
 import { draggedCapture } from './drop';
 import { setupSearch } from './searchbox';
@@ -1479,11 +1479,14 @@ function renameThing(thing: Thing, name: string) {
 }
 
 let theme = savedTheme();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => { if (autoTheme()) useTheme(systemTheme()); });
 /** Applies a theme to the page and the drawing. The ink color flips so it stays visible. */
 function useTheme(next: typeof theme) {
   const was = inkColor();
   theme = next;
   applyTheme(theme);
+  // The window frame (traffic lights, menus) follows the colors, or the system again when it is automatic.
+  if (desktop) void import('@tauri-apps/api/window').then(m => m.getCurrentWindow().setTheme(autoTheme() ? null : theme.dark ? 'dark' : 'light')).catch(() => {});
   setSelectionColor(theme.text);
   if (color === was) useColor(inkColor());
   drawDots();
@@ -1566,8 +1569,8 @@ function redraw() {
     newCanvas: () => goCanvas(newTab(session)),
     newNote: () => newNote(),
     importFiles: () => importInput.click(),
-    theme: () => theme.id,
-    setTheme: id => useTheme(THEMES.find(t => t.id === id) ?? theme),
+    theme: () => autoTheme() ? 'auto' : theme.id,
+    setTheme: id => { setAutoTheme(id === 'auto'); useTheme(id === 'auto' ? systemTheme() : THEMES.find(t => t.id === id) ?? theme); },
     updates: () => updates,
     version: () => version,
     name: () => profile.name,

@@ -158,7 +158,7 @@ jobs:
   macos:
     # Same release as the other two. The app is not signed with an Apple certificate, only ad hoc.
     needs: windows
-    runs-on: macos-latest
+    runs-on: macos-26
     env:
       HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
@@ -175,6 +175,14 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       # 1.0.0 already exists, so this is always 1.0.<run number>, the same number the Windows job used.
+      # The Liquid Glass icon (light, dark and tinted) is compiled from the Icon Composer file into Assets.car,
+      # and Info.plist names it, so macOS draws it as a native icon instead of placing the old one in a frame.
+      - name: Compile the app icon
+        run: |
+          mkdir -p build-icon
+          xcrun actool src-tauri/icons/Cardomen.icon --compile build-icon --output-format human-readable-text --notices --warnings --errors --output-partial-info-plist build-icon/partial.plist --app-icon Cardomen --include-all-app-icons --enable-on-demand-resources NO --development-region en --target-device mac --minimum-deployment-target 26.0 --platform macosx
+          cp build-icon/Assets.car src-tauri/icons/Assets.car
+          ls -la src-tauri/icons/Assets.car
       - run: node scripts/version.mjs ${{ github.run_number }}
       - id: key
         run: |
