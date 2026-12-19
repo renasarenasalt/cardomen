@@ -317,7 +317,7 @@ function coverSettings(act: HomeActions): HTMLElement[] {
 const GITHUB = 'https://github.com/renasarenasalt';
 const REPO = 'https://github.com/renasarenasalt/cardomen';
 /** Empty until there is a Ko-fi page: the button says so meanwhile. */
-const KOFI = '';
+const KOFI = 'https://ko-fi.com/renasarenas';
 
 function credits(act: HomeActions): HTMLElement[] {
   const github = el('button', { className: 'credit', textContent: 'GitHub: renasarenasalt' });
