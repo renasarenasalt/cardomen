@@ -1,4 +1,4 @@
-# Every push to main builds the Windows installer and the Linux packages and publishes them as a release.
+# Every push to main builds the Windows installer, the Linux packages and the macOS app and publishes them as a release.
 # The installed app reads latest.json from the newest release and updates itself.
 name: release
 
@@ -60,7 +60,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). Las apps de Windows y el AppImage se actualizan solos.'
+          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
           releaseDraft: false
           args: --config src-tauri/tauri.release.conf.json
 
@@ -101,6 +101,45 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). Las apps de Windows y el AppImage se actualizan solos.'
+          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
           releaseDraft: false
           args: --config src-tauri/tauri.release.conf.json
+
+  macos:
+    # Same release as the other two. The app is not signed with an Apple certificate, only ad hoc.
+    needs: windows
+    runs-on: macos-latest
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # 1.0.0 already exists, so this is always 1.0.<run number>, the same number the Windows job used.
+      - run: node scripts/version.mjs ${{ github.run_number }}
+      - id: key
+        run: |
+          if [ "$HAS_KEY" = "true" ] && ! grep -q '"pubkey": ""' src-tauri/tauri.conf.json; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.key.outputs.ready != 'true'
+        run: npm run tauri build -- --target universal-apple-darwin
+      - if: steps.key.outputs.ready == 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          tagName: v__VERSION__
+          releaseName: Cardomen __VERSION__
+          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). macOS: abre el .dmg. Las apps de Windows, el AppImage y la de macOS se actualizan solos.'
+          releaseDraft: false
+          args: --target universal-apple-darwin --config src-tauri/tauri.release.conf.json

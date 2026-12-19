@@ -30,8 +30,10 @@ function stop(reason?: string) {
   waiting.clear();
 }
 
-/** On Linux the web engine (WebKitGTK) cannot load the model: it takes all the memory and dies. */
-const unsupported = desktop && navigator.userAgent.includes('Linux');
+/** On Linux the web engine (WebKitGTK) cannot load the model: it takes all the memory and dies. macOS is untested, so it is off too. */
+const unsupported = desktop && /Linux|Macintosh/.test(navigator.userAgent);
+/** The cut-out tool is only offered where it works. */
+export const canRemoveBackground = !unsupported;
 
 export async function removeBackground(picture: Blob, progress: (percent: number) => void): Promise<{ blob: Blob; device: 'gpu' | 'cpu' }> {
   if (unsupported) throw new Error('todavia no funciona en Linux');

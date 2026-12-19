@@ -59,7 +59,7 @@ The artwork and photos in these screenshots belong to their authors. Faces are c
 
 Cardomen exists to give artists a useful tool without a monthly fee or a heavy machine. That shapes the plan:
 
-- **Cross-platform:** Linux builds are starting now; macOS is next. Windows is the most tested.
+- **Cross-platform:** Linux and macOS builds are starting now. Windows is the most tested.
 - **A private server you can host:** an option you can run yourself, for example with Docker, so rooms and sharing work on your own server.
 - **More languages inside the app:** the interface is in Spanish today. English is next.
 - **Drawing:** a rectangular selection and distort/warp for pixel layers, pixel layers shared in rooms, and shapes and fills that erase part by part.
@@ -81,7 +81,13 @@ The app looks for new versions when it opens. In **Ajustes** you can let them do
 
 Download the `.AppImage` from the [latest release](../../releases/latest), make it executable (`chmod +x Cardomen_*.AppImage`) and run it. A `.deb` is also published for Debian and Ubuntu. The AppImage updates itself; the `.deb` does not.
 
-Known limits on Linux for now: background removal does not work yet (WebKitGTK cannot load the model), and on Wayland the miniature view cannot stay on top of other windows. X11 has no such limit.
+Known limits on Linux for now: background removal is switched off (WebKitGTK cannot load the model), and on Wayland the miniature view cannot stay on top of other windows. X11 has no such limit.
+
+## Install on macOS
+
+Download the `.dmg` from the [latest release](../../releases/latest), open it and drag Cardomen to Applications. The app is not signed with an Apple certificate, so the first time macOS will say it cannot verify it: right-click the app, choose **Open**, then **Open** again. If macOS says the app is "damaged", run `xattr -cr /Applications/Cardomen.app` in Terminal and open it again. It works on Apple Silicon and Intel, from macOS 11.
+
+Known limits on macOS for now: background removal is switched off, and the app has not been tested on a real Mac yet, so expect rough edges.
 
 ## Build from source
 
@@ -108,12 +114,6 @@ Tests: `npm test`, `npm run build`, and `cargo test` inside `src-tauri`.
 | `Ctrl+L` | Search and browse |
 
 Press `F1` in the app for the full list.
-
-## Releasing
-
-Every push to `main` that changes more than documentation builds the installer and publishes it. The first release was `1.0.0`; later ones are `1.0.N`. The key that signs updates is created once with `LLAVE.bat`. Keep a copy of `%USERPROFILE%\.tauri\cardomen.key` somewhere safe: without it, installed apps cannot accept further updates.
-
-The banner is built from `docs/banner/banner.html`. Replace the screenshots in `docs/images` and render it again at 1280×640.
 
 ## Sources and copyright
 

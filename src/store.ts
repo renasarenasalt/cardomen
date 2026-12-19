@@ -53,3 +53,7 @@ export async function saveExport(name: string, blob: Blob): Promise<string> {
   return name;
 }
 export const showInFolder = async (path: string) => { if (desktop) await invoke('show_in_folder', { path }); };
+
+/** macOS shows Cmd, Shift and Alt as symbols. */
+const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Macintosh');
+export const shownKeys = (keys: string) => (mac ? keys.replace(/Ctrl\+/g, '⌘').replace(/Shift\+/g, '⇧').replace(/Alt\+/g, '⌥') : keys);

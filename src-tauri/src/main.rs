@@ -129,7 +129,9 @@ fn show_in_folder(app: AppHandle, path: String) -> Result<(), String> {
     }
     #[cfg(windows)]
     let opened = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    let opened = std::process::Command::new("open").arg("-R").arg(&path).spawn();
+    #[cfg(all(not(windows), not(target_os = "macos")))]
     let opened = std::process::Command::new("xdg-open").arg(path.parent().ok_or("ruta no valida")?).spawn();
     opened.map(|_| ()).map_err(|e| e.to_string())
 }

@@ -42,7 +42,7 @@ import { aim, blankTile, DENSITY, TILE, canvasOf, ensure, forget, isBlank, keep,
 import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
 import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
-import { removeBackground } from './background';
+import { canRemoveBackground, removeBackground } from './background';
 import { createUpdates, type Updates } from './updates';
 import { tauriSource } from './tauri-updates';
 import { hex, inkOn } from './color';
@@ -61,8 +61,8 @@ const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
 const stage = $('#stage');
 if (desktop) document.body.classList.add('desktop');
-// Only Windows has mica behind the frame; elsewhere the window is opaque.
-if (desktop && navigator.userAgent.includes('Linux')) document.body.classList.add('solid');
+// Only Windows has mica behind the frame; on Linux and macOS the window is opaque.
+if (desktop && /Linux|Macintosh/.test(navigator.userAgent)) document.body.classList.add('solid');
 const view = await createRenderer(stage);
 
 let session: Session = newSession();
@@ -1721,7 +1721,7 @@ const fileCommands = (): Command[] => [
   { label: 'Nota nueva', keys: 'N', run: () => newNote(screen === 'canvas' ? middle() : undefined) },
   { label: 'Importar archivos…', keys: 'Ctrl+O', run: () => importInput.click() },
   null,
-  { label: 'Quitar fondo', disabled: screen !== 'canvas' || !images().length, run: () => void cutBackground() },
+  ...(canRemoveBackground ? [{ label: 'Quitar fondo', disabled: screen !== 'canvas' || !images().length, run: () => void cutBackground() }] : []),
   { label: 'Extraer 5 colores', disabled: screen !== 'canvas' || !images().length, run: () => void extractColors() },
   { label: selected.size ? 'Exportar seleccion' : 'Exportar canvas', sub: [
     { label: 'Imagen JPG', run: () => void exportAs('jpg') },
@@ -1802,7 +1802,7 @@ stage.addEventListener('contextmenu', e => {
   const only = keep.length === 1 ? item : null;
   const source = only?.kind === 'image' ? only.source : null;
   const picture: Command[] = images().length ? [
-    { label: 'Quitar fondo', run: () => void cutBackground() },
+    ...(canRemoveBackground ? [{ label: 'Quitar fondo', run: () => void cutBackground() }] : []),
     { label: 'Extraer 5 colores', run: () => void extractColors() },
     { label: 'Imagen', sub: [
       { label: 'Voltear horizontal', keys: 'H', run: flip },

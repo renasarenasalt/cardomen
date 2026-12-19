@@ -1,3 +1,5 @@
+import { shownKeys } from './store';
+
 export type Command = {
   label: string; keys?: string; danger?: boolean; confirm?: string; disabled?: boolean;
   run?: () => void; sub?: Command[];
@@ -27,7 +29,7 @@ function fill(root: HTMLElement, node: HTMLElement, commands: Command[], depth: 
     if (c.danger) button.className = 'danger';
     const label = document.createElement('span'), keys = document.createElement('kbd');
     label.textContent = c.label;
-    keys.textContent = c.sub ? '›' : c.keys ?? '';
+    keys.textContent = c.sub ? '›' : c.keys ? shownKeys(c.keys) : '';
     button.append(label, keys);
     const openSub = () => {
       closeDeeper();

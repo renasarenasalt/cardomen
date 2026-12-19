@@ -421,8 +421,8 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
         e.preventDefault();
         const next = nodes[keys.indexOf(thing.key) + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1)];
         if (next) { next.focus(); pick(keys[nodes.indexOf(next)], e); }
-      } else if (e.ctrlKey && e.key.toLowerCase() === 'a') { e.preventDefault(); state.picked = new Set(keys); paint(); }
-      else if (e.ctrlKey && e.key.toLowerCase() === 'g' && state.picked.size) { e.preventDefault(); const next = groupThings(state_(), [...state.picked]); state.renaming = next.folder; act.apply(next); }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.picked = new Set(keys); paint(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g' && state.picked.size) { e.preventDefault(); const next = groupThings(state_(), [...state.picked]); state.renaming = next.folder; act.apply(next); }
     };
     node.ondragstart = e => {
       if (!state.picked.has(thing.key)) pick(thing.key, e);

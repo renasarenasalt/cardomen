@@ -59,7 +59,7 @@ Las obras y fotos de estas capturas pertenecen a sus autores. Las caras están t
 
 Cardomen existe para darle a los artistas una herramienta útil sin mensualidad y sin una máquina pesada. De ahí sale el plan:
 
-- **Multiplataforma:** las versiones para Linux empiezan ahora; macOS es lo siguiente. Windows es la más probada.
+- **Multiplataforma:** las versiones para Linux y macOS empiezan ahora. Windows es la más probada.
 - **Un servidor privado que puedas alojar tú:** una opción para correr por tu cuenta, por ejemplo con Docker, para que las salas y el compartir funcionen en tu propio servidor.
 - **Más idiomas dentro de la app:** hoy la interfaz está en español. El inglés es lo siguiente.
 - **Dibujo:** selección rectangular y deformación para capas de píxeles, capas de píxeles compartidas en las salas, y formas y rellenos que se borren por partes.
@@ -81,7 +81,13 @@ La app busca versiones nuevas al abrirse. En **Ajustes** puedes dejar que se des
 
 Descarga el `.AppImage` de la [última versión](../../releases/latest), hazlo ejecutable (`chmod +x Cardomen_*.AppImage`) y ábrelo. También se publica un `.deb` para Debian y Ubuntu. El AppImage se actualiza solo; el `.deb` no.
 
-Límites conocidos en Linux por ahora: quitar fondo todavía no funciona (WebKitGTK no puede cargar el modelo), y en Wayland la vista en miniatura no puede quedarse encima de otras ventanas. En X11 no hay ese límite.
+Límites conocidos en Linux por ahora: quitar fondo está desactivado (WebKitGTK no puede cargar el modelo), y en Wayland la vista en miniatura no puede quedarse encima de otras ventanas. En X11 no hay ese límite.
+
+## Instalar en macOS
+
+Descarga el `.dmg` de la [última versión](../../releases/latest), ábrelo y arrastra Cardomen a Aplicaciones. La app no está firmada con un certificado de Apple, así que la primera vez macOS dirá que no puede verificarla: haz clic derecho sobre la app, elige **Abrir** y vuelve a elegir **Abrir**. Si macOS dice que la app está "dañada", ejecuta `xattr -cr /Applications/Cardomen.app` en la Terminal y ábrela otra vez. Funciona en Apple Silicon e Intel, desde macOS 11.
+
+Límites conocidos en macOS por ahora: quitar fondo está desactivado, y la app todavía no se ha probado en una Mac real, así que puede haber detalles sin pulir.
 
 ## Compilar desde el código
 
@@ -108,12 +114,6 @@ Pruebas: `npm test`, `npm run build`, y `cargo test` dentro de `src-tauri`.
 | `Ctrl+L` | Buscar y navegar |
 
 Pulsa `F1` en la app para ver la lista completa.
-
-## Publicar versiones
-
-Cada push a `main` que cambie algo más que documentación compila el instalador y lo publica. La primera versión fue la `1.0.0`; las siguientes son `1.0.N`. La llave que firma las actualizaciones se crea una sola vez con `LLAVE.bat`. Guarda una copia de `%USERPROFILE%\.tauri\cardomen.key` en un lugar seguro: sin ella, las apps instaladas no pueden aceptar más actualizaciones.
-
-El banner se genera desde `docs/banner/banner.html`. Cambia las capturas de `docs/images` y vuelve a generarlo a 1280×640.
 
 ## Fuentes y derechos de autor
 
