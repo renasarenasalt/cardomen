@@ -66,7 +66,7 @@ function paint() {
   const root = document.documentElement;
   root.dataset.platform = platform;
   root.dataset.lite = String(lite);
-  root.dataset.mode = perfMode();
+  root.dataset.perf = perfMode();
   root.dataset.motion = motionOn() ? 'on' : 'off';
   const solid = lite || nativeEffect === 'none' || (!maxed && !glassOn());
   document.body.classList.toggle('solid', solid);

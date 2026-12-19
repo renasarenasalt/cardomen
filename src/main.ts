@@ -703,10 +703,10 @@ const NO_ENV = { picture: () => null, card: () => { throw new Error('no cards he
 function setMode(next: Mode) {
   mode = next;
   try { localStorage.setItem('cardomen-mode', next); } catch { /* it just is not remembered */ }
-  all('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
+  all('#mode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
   if (screen === 'canvas') { layerForMode(); refresh(); }
 }
-all('[data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode as Mode); b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); });
+all('#mode [data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode as Mode); b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); });
 
 /** Makes sure the active layer is of the kind in use: its own, the nearest one of that kind, or a new one. */
 function layerForMode() {
@@ -1137,7 +1137,7 @@ function drawLayers(force = false) {
     changed: () => { selected = new Set(chosen().map(i => i.id)); loadTextures(board); refresh(); },
     select: layerId => {
       const picked = board.layers.find(l => l.id === layerId);
-      if (picked && (mode === 'pixel') !== !!picked.raster) { mode = picked.raster ? 'pixel' : 'vector'; all('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode))); }
+      if (picked && (mode === 'pixel') !== !!picked.raster) { mode = picked.raster ? 'pixel' : 'vector'; all('#mode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode))); }
       // While moving things, picking a layer takes all of it, so it moves as one group.
       if (tool === 'move') selected = new Set(board.touchable().filter(i => board.layerOf(i).id === layerId).map(i => i.id));
       refresh();
