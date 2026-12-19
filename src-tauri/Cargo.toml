@@ -18,3 +18,6 @@ iroh = "1.7"
 tokio = { version = "1.54.2", features = ["time", "sync", "macros", "rt-multi-thread"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+window-vibrancy = "0.8"

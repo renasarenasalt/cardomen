@@ -257,6 +257,28 @@ fn app_icon(window: tauri::Window, rgba: Vec<u8>, size: i32) -> Result<(), Strin
     Ok(())
 }
 
+/// What the window got behind its frame: "glass", "vibrancy", "mica" or "none".
+static EFFECT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+#[tauri::command]
+fn window_effect() -> &'static str {
+    if cfg!(windows) { "mica" } else { EFFECT.get().copied().unwrap_or("none") }
+}
+
+/// macOS 26 gets Liquid Glass (the regular style, which is public API); older versions get the usual
+/// blurred vibrancy. If either fails the window stays opaque, which is how it looked before.
+#[cfg(target_os = "macos")]
+fn mac_effect(window: &tauri::WebviewWindow) -> &'static str {
+    use window_vibrancy::{apply_liquid_glass, apply_vibrancy, LiquidGlassOptions, NSGlassEffectViewStyle, NSVisualEffectMaterial};
+    if apply_liquid_glass(window, LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular).radius(12.0)).is_ok() {
+        return "glass";
+    }
+    if apply_vibrancy(window, NSVisualEffectMaterial::UnderWindowBackground, None, Some(12.0)).is_ok() {
+        return "vibrancy";
+    }
+    "none"
+}
+
 fn main() {
     // WebKitGTK shows a blank window on some drivers (NVIDIA, Wayland) unless the DMABUF renderer is off.
     #[cfg(target_os = "linux")]
@@ -267,8 +289,15 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Shared::default())
+        .setup(|_app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = _app.get_webview_window("main") {
+                let _ = EFFECT.set(mac_effect(&window));
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            read_doc, write_doc, set_aside_doc, trash_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, bg_model, app_icon,
+            read_doc, write_doc, set_aside_doc, trash_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, bg_model, app_icon, window_effect,
             room_host, room_join, room_admit, room_expel, room_send, room_leave,
             browser::browser_open, browser::browser_bounds, browser::browser_action
         ])

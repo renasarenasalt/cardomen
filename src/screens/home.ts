@@ -1,6 +1,6 @@
 /** Inicio: everything the app holds, in one list that can be dragged around. */
 import { CHANGES } from '../changelog';
-import { foldSidebar, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type IconStyle } from '../prefs';
+import { foldSidebar, glassOn, setGlass, windowEffect, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type IconStyle } from '../prefs';
 import type { Board, Source } from '../board';
 import { ago, editName, el } from '../dom';
 import { addFolder, removeFolder, renameFolder, type Library } from '../library';
@@ -211,6 +211,10 @@ function appearance(act: HomeActions): HTMLElement[] {
     el('h3', { textContent: 'Icono de la app' }), el('div', { className: 'app-icons' }, ...styles),
     el('p', { className: 'muted hint', textContent: 'Cambia el logo y, en Windows, el icono de la ventana y la barra de tareas mientras la app está abierta. El acceso directo del escritorio no cambia.' }),
     el('h3', { textContent: 'Iconos' }), toggle('Iconos de un solo color', monoIcons(), setMonoIcons),
+    ...(windowEffect() === 'none' ? [] : [
+      el('h3', { textContent: 'Ventana' }), toggle('Transparencia de la ventana', glassOn(), setGlass),
+      el('p', { className: 'muted hint', textContent: 'Windows muestra el efecto mica; macOS, vidrio (macOS 26) o desenfoque. Apágala si prefieres una ventana sólida.' }),
+    ]),
     el('h3', { textContent: 'Animaciones' }), toggle('Animaciones activadas', motionOn(), setMotion),
     el('p', { className: 'muted hint', textContent: 'Apágalas en un PC con pocos recursos: la app usa menos memoria y procesador.' }),
   ];

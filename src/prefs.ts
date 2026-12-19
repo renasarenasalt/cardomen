@@ -51,6 +51,17 @@ export function setMotion(on: boolean) {
   write('animaciones', on ? 'si' : 'no');
   document.documentElement.dataset.motion = on ? 'on' : 'off';
 }
+// ---- window transparency: the effect the system gave the window, and whether the person wants it ----
+let nativeEffect = 'none';
+export const windowEffect = () => nativeEffect;
+export const glassOn = () => read('transparencia') !== 'no';
+function paintWindow() {
+  const solid = nativeEffect === 'none' || !glassOn();
+  document.body.classList.toggle('solid', solid);
+  document.body.dataset.effect = solid ? 'none' : nativeEffect;
+}
+export function setWindowEffect(effect: string) { nativeEffect = effect; paintWindow(); }
+export function setGlass(on: boolean) { write('transparencia', on ? 'si' : 'no'); paintWindow(); }
 export const tourSeen = () => read('tour') === 'visto';
 export const markTourSeen = () => write('tour', 'visto');
 export const newsSeen = () => read('novedades');

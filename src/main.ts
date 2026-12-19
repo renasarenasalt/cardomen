@@ -2,7 +2,7 @@ import { flood, grow, insideRings, ringsOf, toFill, type Ring } from './fill';
 import { cellsInside } from './zone';
 import { cellFor, clampSize, MAX_SIZE, MIN_SIZE, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
-import { addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, motionOn, setMotion, markTourSeen, tourSeen, markNewsSeen, newsSeen, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
+import { setWindowEffect, addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, motionOn, setMotion, markTourSeen, tourSeen, markNewsSeen, newsSeen, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
 import '@fontsource/outfit/latin-800.css';
 import { getVersion } from '@tauri-apps/api/app';
@@ -40,6 +40,7 @@ import { setupSearch } from './searchbox';
 import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './select';
 import { aim, blankTile, DENSITY, TILE, canvasOf, ensure, forget, isBlank, keep, onRasterLoad, tileBox, tilesIn, type RasterItem } from './raster';
 import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
+import { invoke } from '@tauri-apps/api/core';
 import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
 import { canRemoveBackground, removeBackground } from './background';
@@ -60,9 +61,11 @@ type BoxItem = ImageItem | Shape | CardItem;
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
 const stage = $('#stage');
-if (desktop) document.body.classList.add('desktop');
-// Only Windows has mica behind the frame; on Linux and macOS the window is opaque.
-if (desktop && /Linux|Macintosh/.test(navigator.userAgent)) document.body.classList.add('solid');
+if (desktop) {
+  document.body.classList.add('desktop');
+  // Mica on Windows, glass or blur on macOS; anything else, or any failure, leaves the window opaque.
+  setWindowEffect(await invoke<string>('window_effect').catch(() => 'none'));
+}
 const view = await createRenderer(stage);
 
 let session: Session = newSession();

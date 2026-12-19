@@ -5,6 +5,7 @@ body{display:grid;grid-template-rows:46px minmax(0,1fr);background:var(--frame);
 /* Mica shows through the frame; the canvas itself stays solid. */
 body.desktop{background:color-mix(in srgb,var(--frame) 82%,transparent)}
 body.desktop.solid{background:var(--frame)}
+body.desktop[data-effect=glass],body.desktop[data-effect=vibrancy]{border-radius:12px}
 button,select,input{font:inherit;color:var(--text)}
 button{border:0;background:none;border-radius:8px;cursor:pointer}
 button:hover{background:var(--soft)}
