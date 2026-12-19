@@ -51,19 +51,24 @@ export const saveBarColors = (list: string[]) => write('colores-barra', JSON.str
 // Rust is the source of truth on the desktop (it also owns the window material); the browser keeps Lite in storage.
 let nativeEffect = 'none';
 let lite = read('lite') === 'si';
+/** Outside Lite: the person's own choices, or everything turned up. */
+let maxed = read('modo') === 'max';
 let platform = navigator.userAgent.includes('Macintosh') ? 'macos' : navigator.userAgent.includes('Windows') ? 'windows' : 'linux';
 export const windowEffect = () => nativeEffect;
 export const liteOn = () => lite;
+export type PerfMode = 'lite' | 'custom' | 'max';
+export const perfMode = (): PerfMode => (lite ? 'lite' : maxed ? 'max' : 'custom');
 export const glassOn = () => read('transparencia') !== 'no';
 /** Animations: on by default, off in Lite. A person who turned them off keeps them off. */
-export const motionOn = () => !lite && read('animaciones') !== 'no';
+export const motionOn = () => !lite && (maxed || read('animaciones') !== 'no');
 export function setMotion(on: boolean) { write('animaciones', on ? 'si' : 'no'); paint(); }
 function paint() {
   const root = document.documentElement;
   root.dataset.platform = platform;
   root.dataset.lite = String(lite);
+  root.dataset.mode = perfMode();
   root.dataset.motion = motionOn() ? 'on' : 'off';
-  const solid = lite || nativeEffect === 'none' || !glassOn();
+  const solid = lite || nativeEffect === 'none' || (!maxed && !glassOn());
   document.body.classList.toggle('solid', solid);
   document.body.dataset.effect = solid ? 'none' : nativeEffect;
 }
@@ -74,6 +79,12 @@ export function initShell(state?: { platform: string; lite: boolean; effect: str
 }
 export function setWindowEffect(effect: string) { nativeEffect = effect; paint(); }
 export function setGlass(on: boolean) { write('transparencia', on ? 'si' : 'no'); paint(); }
+/** Picks Lite, custom or maximum. Lite also takes the material off the window (Rust); the others put it back. */
+export async function setMode(mode: PerfMode, native = false) {
+  maxed = mode === 'max';
+  write('modo', mode === 'max' ? 'max' : 'custom');
+  await setLite(mode === 'lite', native);
+}
 /** Lite: the page cuts blur, shadows and motion at once and Rust takes the material off the window. */
 export async function setLite(on: boolean, native = false) {
   lite = on; write('lite', on ? 'si' : 'no'); paint();

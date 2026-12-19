@@ -890,3 +890,18 @@ body.mac #text-options button{border-radius:6px}
 
 .tp-color{width:28px;padding:0!important;display:grid;place-items:center}
 .tp-color::before{content:'';width:16px;height:16px;border-radius:50%;background:var(--c,#fedd00);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 40%,transparent)}
+
+/* The three modes: a card each, with its fish. */
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:860px}
+.modes .mode{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;height:auto;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--panel);text-align:left}
+.modes .mode[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 1px var(--text) inset}
+.modes .mode small{color:var(--muted);line-height:1.4;white-space:normal}
+.mode-stage{align-self:stretch;height:150px;display:grid;place-items:center;border-radius:var(--r-md);background:var(--bg);overflow:hidden;margin-bottom:6px}
+.mode-stage canvas{height:140px!important;width:auto!important;max-width:100%}
+:root[data-mode=max]{--blur:blur(48px) saturate(2.1);--blur-s:blur(12px)}
+.mode-splash{position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:var(--blur-s);animation:ghost .2s ease-out}
+.mode-splash.leaving{animation:ghost-out .16s ease-in forwards}
+.mode-splash b{font-size:15px;font-weight:600}
+@media (max-width:900px){.modes{grid-template-columns:1fr}}
+.modes + .switch{margin-top:16px}
+.author{margin:20px 0 28px}

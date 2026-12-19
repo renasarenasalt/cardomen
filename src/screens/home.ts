@@ -1,7 +1,9 @@
 /** Inicio: everything the app holds, in one list that can be dragged around. */
 import { CHANGES } from '../changelog';
 import { desktop } from '../store';
-import { foldSidebar, glassOn, liteOn, setGlass, setLite, windowEffect, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type IconStyle } from '../prefs';
+import { fishFor } from '../fish-loaders';
+import { modeSplash } from '../mode-splash';
+import { foldSidebar, glassOn, perfMode, setGlass, setMode, windowEffect, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type PerfMode, type IconStyle } from '../prefs';
 import type { Board, Source } from '../board';
 import { ago, editName, el } from '../dom';
 import { addFolder, removeFolder, renameFolder, type Library } from '../library';
@@ -184,7 +186,7 @@ function settingsPage(state: HomeState, act: HomeActions) {
   });
   return el('section', { className: 'browse' },
     el('header', {}, el('h2', { textContent: 'Ajustes' }), el('div', { className: 'tabs-set', role: 'tablist' }, ...tabs)),
-    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'biblioteca' ? librarySettings(act) : state.tab === 'novedades' ? [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...changes(act.version())] : credits(act))));
+    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'biblioteca' ? librarySettings(act) : state.tab === 'novedades' ? changes(act.version()) : [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...credits(act)])));
 }
 
 /** Where the library lives on the disk, and what to do with it. */
@@ -225,19 +227,28 @@ function appearance(act: HomeActions): HTMLElement[] {
     card.onclick = () => act.setIconStyle(style.id);
     return card;
   });
+  const MODES: { id: PerfMode; name: string; note: string }[] = [
+    { id: 'lite', name: 'Lite', note: 'Ventana sólida, sin desenfoque ni animaciones. Para un PC con pocos recursos.' },
+    { id: 'custom', name: 'Personalizado', note: 'Tú decides: la transparencia y las animaciones, por separado.' },
+    { id: 'max', name: 'Máximo', note: 'Todos los efectos al tope: vidrio, desenfoque fuerte y animaciones.' },
+  ];
+  const modes = MODES.map(mode => {
+    const fish = fishFor(mode.id).el;
+    const card = el('button', { className: 'mode', 'aria-pressed': perfMode() === mode.id }, el('span', { className: 'mode-stage' }, fish), el('b', { textContent: mode.name }), el('small', { textContent: mode.note }));
+    card.onclick = () => { if (perfMode() === mode.id) return; void setMode(mode.id, desktop).then(() => { modeSplash(mode.id); act.redraw(); }); };
+    return card;
+  });
   return [
     el('h3', { textContent: 'Tema' }), el('div', { className: 'themes' }, ...cards),
     el('h3', { textContent: 'Icono de la app' }), el('div', { className: 'app-icons' }, ...styles),
     el('p', { className: 'muted hint', textContent: 'Cambia el logo y, en Windows, el icono de la ventana y la barra de tareas mientras la app está abierta. El acceso directo del escritorio no cambia.' }),
     el('h3', { textContent: 'Iconos' }), toggle('Iconos de un solo color', monoIcons(), setMonoIcons),
-    el('h3', { textContent: 'Rendimiento' }), toggle('Modo Lite', liteOn(), on => { void setLite(on, desktop); }),
-    el('p', { className: 'muted hint', textContent: 'Ventana sólida, sin desenfoque, sombras suaves ni animaciones. Ideal para un PC con pocos recursos. Se aplica al instante.' }),
-    ...(windowEffect() === 'none' || liteOn() ? [] : [
-      el('h3', { textContent: 'Ventana' }), toggle('Transparencia de la ventana', glassOn(), setGlass),
-      el('p', { className: 'muted hint', textContent: 'Windows muestra el efecto mica; macOS, vidrio (macOS 26) o desenfoque. Apágala si prefieres una ventana sólida.' }),
-    ]),
-    el('h3', { textContent: 'Animaciones' }), toggle('Animaciones activadas', motionOn(), setMotion, liteOn()),
-    el('p', { className: 'muted hint', textContent: liteOn() ? 'El modo Lite las mantiene apagadas.' : 'Apágalas en un PC con pocos recursos: la app usa menos memoria y procesador.' }),
+    el('h3', { textContent: 'Modo de la app' }), el('div', { className: 'modes' }, ...modes),
+    ...(perfMode() === 'custom' ? [
+      ...(windowEffect() === 'none' ? [] : [toggle('Transparencia de la ventana', glassOn(), setGlass)]),
+      toggle('Animaciones activadas', motionOn(), setMotion),
+      el('p', { className: 'muted hint', textContent: 'Windows muestra el efecto mica; macOS, vidrio (macOS 26) o desenfoque. Apaga la transparencia o las animaciones si prefieres una app más ligera.' }),
+    ] : []),
   ];
 }
 
@@ -301,7 +312,7 @@ function credits(act: HomeActions): HTMLElement[] {
     el('div', { className: 'credits' }, github, kofi)];
 }
 
-/** A word from the author, above the changelog. */
+/** A word from the author, on Acerca de. */
 const authorNote = (): HTMLElement[] => {
   const note = CHANGES.find(c => c.note)?.note;
   return note ? [el('section', { className: 'author' }, el('h3', { textContent: 'Un mensaje de Renas' }), ...note.map(t => el('p', { textContent: t })))] : [];
