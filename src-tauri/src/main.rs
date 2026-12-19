@@ -78,6 +78,44 @@ fn trash_doc(app: AppHandle, name: String) -> Result<(), String> {
     fs::rename(&path, trash.join(format!("{name}-{stamp}.json"))).map_err(|e| e.to_string())
 }
 
+/// The files in papelera/ that belong to a canvas: `<name>-<seconds>.json`, newest last.
+fn trashed_docs(app: &AppHandle, name: &str) -> Result<Vec<PathBuf>, String> {
+    if !storage::safe_name(name) {
+        return Err("nombre no valido".into());
+    }
+    let prefix = format!("{name}-");
+    let mut found: Vec<(u64, PathBuf)> = fs::read_dir(library(app)?.join("papelera")).into_iter().flatten().flatten()
+        .filter_map(|e| {
+            let file = e.file_name().to_string_lossy().into_owned();
+            let stamp = file.strip_prefix(&prefix)?.strip_suffix(".json")?.parse::<u64>().ok()?;
+            Some((stamp, e.path()))
+        })
+        .collect();
+    found.sort();
+    Ok(found.into_iter().map(|(_, p)| p).collect())
+}
+
+/// Brings a deleted canvas back from the trash folder.
+#[tauri::command]
+fn restore_doc(app: AppHandle, name: String) -> Result<(), String> {
+    let newest = trashed_docs(&app, &name)?.pop().ok_or("ya no esta en la papelera")?;
+    let target = doc_file(&app, &name)?;
+    if target.exists() {
+        return Err("ya existe un canvas con ese nombre".into());
+    }
+    fs::create_dir_all(target.parent().ok_or("ruta no valida")?).map_err(|e| e.to_string())?;
+    fs::rename(newest, target).map_err(|e| e.to_string())
+}
+
+/// Deletes the trashed copies of a canvas for good.
+#[tauri::command]
+fn purge_doc(app: AppHandle, name: String) -> Result<(), String> {
+    for file in trashed_docs(&app, &name)? {
+        fs::remove_file(file).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Saves a pasted or dropped file and returns its file name.
 #[tauri::command]
 fn save_image(app: AppHandle, request: ipc::Request<'_>) -> Result<String, String> {
@@ -573,7 +611,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            read_doc, write_doc, set_aside_doc, trash_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, library_path, library_folder, open_path, move_library, set_native_menu, bg_model, app_icon, window_effect,
+            read_doc, write_doc, set_aside_doc, trash_doc, restore_doc, purge_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, library_path, library_folder, open_path, move_library, set_native_menu, bg_model, app_icon, window_effect,
             room_host, room_join, room_admit, room_expel, room_send, room_leave,
             browser::browser_open, browser::browser_bounds, browser::browser_action
         ])

@@ -28,13 +28,14 @@ import { CHANGES } from './changelog';
 import { panBy, screenToWorld, zoomAt, type Camera, type Point, worldToScreen } from './camera';
 import { masonry } from './layout';
 import { el, editName } from './dom';
-import { addEntry, emptyLibrary, entryKey, removeNote, savePalette, saveNote, upgrade, type Entry, type Library, type Note } from './library';
+import { addEntry, emptyLibrary, emptyTrash, entryKey, removeNote, restoreItem, trashCanvas, savePalette, saveNote, upgrade, type Entry, type Library, type Note } from './library';
 import { closeMenu, showMenu, type Command } from './menu';
 import { createRenderer, drawPixels, drawShape, drawStroke, setSelectionColor } from './render';
 import { renderDetails, step, type DetailsState } from './screens/details';
+import { renderTrash } from './screens/trash';
 import { dropTarget, homeState, renderHome } from './screens/home';
 import { applyTheme, savedTheme, THEMES } from './theme';
-import { libraryState, renderLibrary } from './screens/library';
+import { KEYS_TYPE, libraryState, renderLibrary } from './screens/library';
 import { draggedCapture } from './drop';
 import { setupSearch } from './searchbox';
 import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './select';
@@ -44,7 +45,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { askNewLocation, copyText, folderPath, libraryPath, openFolder, openLibrary } from './library-folder';
-import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
+import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, restoreDoc, purgeDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
 import { canRemoveBackground, removeBackground } from './background';
 import { createUpdates, type Updates } from './updates';
@@ -87,7 +88,7 @@ let size = savedSize();
 let space = false;
 let selected = new Set<string>();
 let pointer: Point = { x: 300, y: 300 };
-type Screen = 'canvas' | 'home' | 'library' | 'details';
+type Screen = 'canvas' | 'home' | 'library' | 'details' | 'trash';
 let screen: Screen = 'canvas';
 let actionStart = 0;
 type Action =
@@ -1462,7 +1463,7 @@ function openSettings() { home.group = 'ajustes'; setScreen('home'); }
 
 /** Draws the current screen again. */
 function redraw() {
-  queueMicrotask(drawFolderTools);
+  queueMicrotask(() => { drawFolderTools(); drawTrashButton(); });
   if (screen === 'home') renderHome($('#home'), menu, home, {
     session: () => session, library: getLibrary, redraw, board: openBoard,
     apply: next => { library = next.library; session = next.session; drawTabs(); redraw(); scheduleSave(); },
@@ -1494,6 +1495,11 @@ function redraw() {
       drawColors();
     },
   }, setLibrary);
+  else if (screen === 'trash') renderTrash($('#trash'), {
+    library: getLibrary, redraw,
+    restore: ids => void restoreFromTrash(ids),
+    remove: ids => void purgeFromTrash(ids),
+  });
   else if (screen === 'details') renderDetails($('#details'), menu, detail, shelf, {
     library: getLibrary, change: changeLibrary, redraw, save: scheduleSave,
     send: entries => void sendToCanvas(entries),
@@ -1501,6 +1507,63 @@ function redraw() {
     go: key => { detail = { ...detail, key }; redraw(); },
     openPage,
   }, setLibrary);
+}
+
+
+// ---- trash ----
+const trashButton = $('#open-trash');
+let trashFrom: Screen = 'home';
+function drawTrashButton() {
+  trashButton.hidden = screen === 'canvas';
+  trashButton.setAttribute('aria-pressed', String(screen === 'trash'));
+  const count = library.trash.length, badge = $('#trash-count');
+  badge.hidden = !count;
+  badge.textContent = count > 99 ? '99+' : String(count);
+}
+trashButton.onclick = () => {
+  if (screen === 'trash') return setScreen(trashFrom);
+  trashFrom = screen === 'details' ? 'library' : screen;
+  setScreen('trash');
+};
+// Dropping things on the bucket deletes them. Library tiles and Inicio things travel the same way.
+for (const type of ['dragenter', 'dragover'] as const) trashButton.addEventListener(type, e => {
+  if (!e.dataTransfer?.types.includes(DRAG_TYPE) && !e.dataTransfer?.types.includes(KEYS_TYPE)) return;
+  e.preventDefault();
+  trashButton.classList.add('over');
+});
+trashButton.addEventListener('dragleave', () => trashButton.classList.remove('over'));
+trashButton.addEventListener('drop', e => {
+  trashButton.classList.remove('over');
+  const data = e.dataTransfer?.getData(DRAG_TYPE) || e.dataTransfer?.getData(KEYS_TYPE);
+  if (!data) return;
+  e.preventDefault();
+  const keys: string[] = JSON.parse(data);
+  if (screen === 'library') { library = removeThings(library, keys, shelf.folder); redraw(); scheduleSave(); }
+  else void removeThingsAndCanvases(keys);
+});
+
+async function restoreFromTrash(ids: string[]) {
+  for (const id of ids) {
+    const item = library.trash.find(t => t.id === id);
+    if (!item) continue;
+    if (item.kind === 'canvas') {
+      try { await restoreDoc(item.tab.id); } catch (error) { notice(`No se pudo restaurar el canvas: ${error}`); continue; }
+      library = emptyTrash(library, [id]);
+      setSession({ ...session, closed: [item.tab, ...session.closed.filter(t => t.id !== item.tab.id)] });
+    } else library = restoreItem(library, id);
+  }
+  notice(ids.length > 1 ? 'Restaurado' : 'Restaurado, está de vuelta en su carpeta');
+  redraw();
+  scheduleSave();
+}
+
+/** No ids means the whole trash. Canvas files are deleted from disk; pictures stay, since a canvas may use them. */
+async function purgeFromTrash(ids: string[]) {
+  const doomed = ids.length ? library.trash.filter(t => ids.includes(t.id)) : library.trash;
+  for (const item of doomed) if (item.kind === 'canvas') await purgeDoc(item.tab.id).catch(() => {});
+  library = emptyTrash(library, ids.length ? ids : undefined);
+  redraw();
+  scheduleSave();
 }
 
 function setScreen(next: Screen) {
@@ -1515,13 +1578,14 @@ function setScreen(next: Screen) {
   $('#mode').hidden = next !== 'canvas';
   drawTabs();
   $('#shape-menu').hidden = true;
-  for (const [id, name] of [['#work', 'canvas'], ['#home', 'home'], ['#library', 'library'], ['#details', 'details']]) $(id).hidden = name !== next;
+  for (const [id, name] of [['#work', 'canvas'], ['#home', 'home'], ['#library', 'library'], ['#details', 'details'], ['#trash', 'trash']]) $(id).hidden = name !== next;
   drawNotes();
   browser.park(next !== 'canvas');
   room?.pointer(null);
   room?.place();
   $('#go-home').setAttribute('aria-pressed', String(next === 'home'));
   $('#go-library').setAttribute('aria-pressed', String(next === 'library' || next === 'details'));
+  drawTrashButton();
   drawTabs();
   if (next === 'canvas') { drawShelf(); dispatchEvent(new Event('resize')); requestAnimationFrame(refresh); }
   else redraw();
@@ -1541,7 +1605,10 @@ async function duplicateBoard(id: string) {
 async function removeBoard(id: string) {
   await flush();
   room.removed(id);
+  const tab = [...session.tabs, ...session.closed].find(t => t.id === id);
   try { await trashDoc(id); } catch (error) { return notice(`No se pudo eliminar: ${error}`); }
+  // The file now waits in the trash folder; on the web it is simply gone.
+  if (tab && desktop) library = trashCanvas(library, tab);
   boards.delete(id);
   written.delete(id);
   setSession(deleteCanvas(session, id));

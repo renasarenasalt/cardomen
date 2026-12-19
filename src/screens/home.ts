@@ -17,6 +17,7 @@ import { drawThumbnail } from '../thumbnail';
 import { thumbUrl } from '../thumbs';
 import { loadCover, saveCover } from '../cover';
 import { coverBanner } from './cover';
+import { marquee } from '../marquee';
 import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
 
 export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'apariencia' | 'portada' | 'biblioteca' | 'novedades' | 'acerca'; picked: Set<string>; anchor: string; renaming: string };
@@ -573,6 +574,9 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   }
   if (!listed.length) list.append(el('p', { className: 'muted', textContent: 'Nada por aqui. Arrastra o pega archivos, o crea una nota.' }));
   list.onclick = e => { if (e.target === list) { state.picked.clear(); paint(); } };
+  let base = new Set<string>();
+  marquee(list, () => nodes, additive => { base = additive ? new Set(state.picked) : new Set(); if (!additive) { state.picked.clear(); paint(); } },
+    hit => { state.picked = new Set([...base, ...hit.map(i => keys[i])]); paint(); });
   list.oncontextmenu = e => {
     // Things and folders bring their own menu.
     if ((e.target as Element).closest('.thing, .folder, .cover')) return;

@@ -9,6 +9,8 @@ export const writeDoc = async (name: string, text: string) => (desktop ? invoke(
 export const setAside = async (name: string) =>
   desktop ? invoke<string>('set_aside_doc', { name }) : (localStorage.removeItem(name), 'navegador');
 
+export const restoreDoc = async (name: string) => { if (desktop) await invoke('restore_doc', { name }); };
+export const purgeDoc = async (name: string) => { if (desktop) await invoke('purge_doc', { name }); };
 export const trashDoc = async (name: string) => (desktop ? invoke('trash_doc', { name }) : localStorage.removeItem(name));
 
 const previews = new Map<string, Blob>(); // only used outside the desktop app

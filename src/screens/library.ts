@@ -2,6 +2,7 @@ import { editName, el } from '../dom';
 import {
   addFolder, annotate, entryKey, listEntries, moveEntries, removeEntries, removeFolder, renameFolder, type Entry, type Library,
 } from '../library';
+import { marquee } from '../marquee';
 import { showMenu } from '../menu';
 import { isPicture, kindOf } from '../media';
 import { palette, type Family } from '../palette';
@@ -182,6 +183,13 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
   });
   const scroll = root.querySelector('.tiles')?.scrollTop ?? 0;
   const grid = el('div', { className: 'tiles' }, el('div', { className: 'columns' }, ...tiles));
+  let base = new Set<string>();
+  marquee(grid, () => tiles, additive => { base = additive ? new Set(state.picked) : new Set(); if (!additive) { state.picked.clear(); tiles.forEach(t => t.setAttribute('aria-selected', 'false')); drawActions(); } },
+    hit => {
+      state.picked = new Set([...base, ...hit.map(i => keys[i])]);
+      tiles.forEach((t, i) => t.setAttribute('aria-selected', String(state.picked.has(keys[i]))));
+      drawActions();
+    });
   root.replaceChildren(
     sidebar('Carpetas', act.redraw, chip(null), el('h4', { textContent: 'Carpetas' }), ...lib.folders.map(chip), newFolder,
       el('h4', { textContent: 'Color' }), el('div', { className: 'side-colors' }, ...dots)),
