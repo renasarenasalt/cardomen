@@ -22,6 +22,12 @@ export function oneCap(outline: number[][], end: [number, number]): number[][] {
   return [...outline.slice(0, keep), ...outline.slice(to)];
 }
 
+/**
+ * How much the line trails the pointer. More feels like jelly: the tip lags and the whole
+ * line shifts when you let go. Every painter uses this one value so they all draw the same line.
+ */
+export const STREAMLINE = 0.08;
+
 type P = number[];
 const side = (a: P, b: P, c: P) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
 const crosses = (a: P, b: P, c: P, d: P) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;

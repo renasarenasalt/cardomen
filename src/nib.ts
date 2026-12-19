@@ -4,7 +4,7 @@
  */
 import { getStroke, getStrokePoints } from 'perfect-freehand';
 import type { StrokeData } from './board';
-import { oneCap } from './outline';
+import { oneCap, STREAMLINE } from './outline';
 
 export type Wash = { width: number; alpha: number }; // width as a part of the brush size
 
@@ -24,7 +24,7 @@ export const SIDE = washes(32, t => t);
 type Point = [number, number];
 /** The hard and soft edges along a stroke; the hard one is on the left of where it goes. */
 export function sideEdges(points: StrokeData['points'], size: number, pressure: boolean): { hard: Point; soft: Point }[] {
-  const path = getStrokePoints(points, { size, streamline: 0.4, last: true });
+  const path = getStrokePoints(points, { size, streamline: STREAMLINE, last: true });
   return path.map((p, i) => {
     const a = path[Math.max(0, i - 2)].point, b = path[Math.min(path.length - 1, i + 2)].point;
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -53,7 +53,7 @@ export function paintNib(g: CanvasRenderingContext2D, s: StrokeData) {
     }
   } else for (const w of SOFT) {
     g.globalAlpha = base * w.alpha;
-    const options = { size: s.size * w.width, thinning: s.pressure ? 0.7 : 0, smoothing: 0.5, streamline: 0.4, simulatePressure: false, last: true };
+    const options = { size: s.size * w.width, thinning: s.pressure ? 0.7 : 0, smoothing: 0.5, streamline: STREAMLINE, simulatePressure: false, last: true };
     const shape = getStroke(s.points, options);
     if (shape.length > 2) trace(g, oneCap(shape, getStrokePoints(s.points, options).at(-1)!.point as Point));
     else { g.beginPath(); g.arc(s.points[0][0], s.points[0][1], (s.size * w.width) / 2, 0, 7); g.fill(); }

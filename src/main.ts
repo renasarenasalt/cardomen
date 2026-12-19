@@ -310,6 +310,7 @@ stage.addEventListener('pointerdown', e => {
     $('#hint').hidden = true;
   } else if (current === 'erase') {
     action = { type: 'erase' };
+    eraseFrom = null; erased = false;
     erase(world);
     refresh();
   } else {
@@ -513,7 +514,18 @@ function useColor(next: string) {
 const showStroke = (stroke: StrokeData) => (stroke.nib ? view.wet(stroke) : drawStroke(view.live, stroke));
 
 const inZone = (cells: Cell[], size: number) => (zone ? cellsInside(cells, size, zone) : cells);
-const erase = (at: Point) => { if (!zone || insideRings(zone, at.x, at.y)) board.eraseAt(at, 10 / camera.zoom); };
+/** Where the eraser was last, and whether this drag has already made its undo step. */
+let eraseFrom: Point | null = null, erased = false;
+const erase = (at: Point) => {
+  const radius = 10 / camera.zoom, from = eraseFrom ?? at;
+  // A quick drag jumps far between two events: walk it, or it would leave gaps.
+  const steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.y - from.y) / (radius * 0.6)));
+  for (let k = 1; k <= steps; k++) {
+    const q = { x: from.x + ((at.x - from.x) * k) / steps, y: from.y + ((at.y - from.y) * k) / steps };
+    if ((!zone || insideRings(zone, q.x, q.y)) && board.eraseAt(q, radius, !erased)) erased = true;
+  }
+  eraseFrom = at;
+};
 
 function setZone(next: Ring[] | null) {
   zone = next;
@@ -533,6 +545,27 @@ async function closeZone(points: [number, number][]) {
   if (found) setZone(found.rings);
 }
 
+/**
+ * Pictures decoded at about the size they are shown at, kept for the next click: reading a file
+ * (or fetching a link) and decoding a big photo each time is what made the bucket slow.
+ */
+const decoded = new Map<string, Promise<ImageBitmap | null>>();
+function shown(i: Extract<Item, { kind: 'image' }>): Promise<ImageBitmap | null> {
+  const width = Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(256, i.w * camera.zoom))));
+  const key = `${sourceKey(i.source)}@${width}`;
+  let found = decoded.get(key);
+  if (!found) {
+    found = readImage(i.source).then(blob => createImageBitmap(blob, { resizeWidth: width, resizeQuality: 'medium' })).catch(() => null);
+    decoded.set(key, found);
+    if (decoded.size > 24) {
+      const oldest = decoded.keys().next().value!;
+      void decoded.get(oldest)!.then(b => b?.close());
+      decoded.delete(oldest);
+    }
+  }
+  return found;
+}
+
 /** The area around a point, bounded by what is on screen (and by the zone). */
 async function areaAt(world: Point, tuck: number) {
   const target = board;
@@ -541,12 +574,16 @@ async function areaAt(world: Point, tuck: number) {
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   const items = target.visible();
   const pictures = new Map<string, ImageBitmap>();
-  for (const i of items) if (i.kind === 'image') {
-    try { pictures.set(i.id, await createImageBitmap(await readImage(i.source))); } catch { /* painted as a box */ }
-  }
+  // Only what is on screen matters, and at the size it is shown at.
+  const corner = screenToWorld(camera, { x: 0, y: 0 });
+  const onScreen = new Set(itemsIn(items, { x: corner.x, y: corner.y, w: stage.clientWidth / camera.zoom, h: stage.clientHeight / camera.zoom }));
+  await Promise.all(items.map(async i => {
+    if (i.kind !== 'image' || !onScreen.has(i.id)) return;
+    const bitmap = await shown(i);
+    if (bitmap) pictures.set(i.id, bitmap);
+  }));
   g.setTransform(camera.zoom, 0, 0, camera.zoom, camera.x, camera.y);
   paintAll(g, items, { picture: i => pictures.get(i.id) ?? null, card: i => cardInfo(i, library), mono: i => target.isMono(i) }, i => target.layerOf(i));
-  pictures.forEach(p => p.close());
   let allowed: Uint8ClampedArray | null = null;
   if (zone) {
     // Everything outside the zone is walled off, and nothing may spill past it.
@@ -1789,7 +1826,7 @@ async function restore() {
   if (desktop) void getVersion().then(v => { version = v; redraw(); });
   void updates?.check();
   const saved = await readProfile();
-  if (saved) profile = saved;
+  if (saved) { profile = saved; redraw(); }
   // Someone new gets the whole tour; after an update, only the greeting.
   if (!saved) openWelcome(profile, keepProfile);
   else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, keepProfile, 'greet');

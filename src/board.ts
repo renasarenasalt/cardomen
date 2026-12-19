@@ -5,6 +5,7 @@ import type { Blend } from './blend';
 import { fillHit, insideRings, type FillData, type Ring } from './fill';
 import { translate } from './select';
 import { reroute, type Shape } from './shapes';
+import { eraseStroke } from './erase';
 import { contains } from './transform';
 
 export type StrokeData = { color: string; size: number; pressure: boolean; points: [number, number, number][]; nib?: 'soft' | 'side'; clip?: Ring[] };
@@ -327,8 +328,11 @@ export class Board {
 
   duplicate(id: string): Item | undefined { return this.duplicateMany([id])[0]; }
 
-  /** Removes whole strokes and shapes touched by the eraser, and single pixels. */
-  eraseAt(p: Point, radius: number): boolean {
+  /**
+   * Takes away what the eraser touches: pixels and the part of a stroke under it. Shapes and fills go whole.
+   * `fresh` makes this the start of one undo step; the rest of the same drag passes false.
+   */
+  eraseAt(p: Point, radius: number, fresh = true): boolean {
     let changed = false;
     const reachable = new Set(this.touchable());
     const kept: Item[] = [];
@@ -342,11 +346,19 @@ export class Board {
         });
         if (cells.length !== i.cells.length) changed = true;
         if (cells.length === i.cells.length) kept.push(i); else if (cells.length) kept.push({ ...i, cells });
-      } else if ((i.kind === 'fill' && fillHit(i, p.x, p.y)) || (i.kind === 'stroke' && strokeHit(i, p, radius)) || (i.kind === 'shape' && shapeHit(i, p, radius))) changed = true;
+      } else if (i.kind === 'stroke') {
+        const left = eraseStroke(i, p, radius);
+        if (!left) kept.push(i);
+        else {
+          changed = true;
+          // The first piece keeps the stroke's name; the others are new strokes in the same place.
+          left.forEach((piece, n) => kept.push({ ...piece, kind: 'stroke', id: n ? crypto.randomUUID() : i.id, layer: i.layer } as Item));
+        }
+      } else if ((i.kind === 'fill' && fillHit(i, p.x, p.y)) || (i.kind === 'shape' && shapeHit(i, p, radius))) changed = true;
       else kept.push(i);
     }
     if (!changed) return false;
-    this.save();
+    if (fresh) this.save();
     this.items = reroute(kept);
     return true;
   }

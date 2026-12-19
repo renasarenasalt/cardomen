@@ -22,8 +22,11 @@ export function flood(data: Uint8ClampedArray, w: number, h: number, x: number, 
   while (stack.length) {
     const i = stack.pop()!, px = i % w, py = (i / w) | 0;
     if (px === 0 || py === 0 || px === w - 1 || py === h - 1) open = true;
-    for (const [ok, next] of [[px > 0, i - 1], [px < w - 1, i + 1], [py > 0, i - w], [py < h - 1, i + w]] as const)
-      if (ok && !mask[next] && same(next)) { mask[next] = 1; stack.push(next); }
+    // Written out by hand: a list built per pixel is most of the time on a big area.
+    if (px > 0 && !mask[i - 1] && same(i - 1)) { mask[i - 1] = 1; stack.push(i - 1); }
+    if (px < w - 1 && !mask[i + 1] && same(i + 1)) { mask[i + 1] = 1; stack.push(i + 1); }
+    if (py > 0 && !mask[i - w] && same(i - w)) { mask[i - w] = 1; stack.push(i - w); }
+    if (py < h - 1 && !mask[i + w] && same(i + w)) { mask[i + w] = 1; stack.push(i + w); }
   }
   return { mask, open, empty: seed[3] < 16 };
 }

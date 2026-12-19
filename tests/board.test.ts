@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { Board } from '../src/board';
 const line = { color: '#fff', size: 4, pressure: false, points: [[0, 0, 0.5], [100, 0, 0.5]] as [number, number, number][] };
 describe('board', () => {
-  it('erases a stroke when the eraser touches the middle of a segment', () => {
-    const b = new Board(); b.addStroke(line);
-    expect(b.eraseAt({ x: 50, y: 3 }, 2)).toBe(true); expect(b.items).toHaveLength(0);
+  it('erases a short stroke when the eraser covers it', () => {
+    const b = new Board(); b.addStroke({ ...line, points: [[48, 0, 0.5], [52, 0, 0.5]] });
+    expect(b.eraseAt({ x: 50, y: 3 }, 6)).toBe(true); expect(b.items).toHaveLength(0);
   });
   it('leaves far strokes alone', () => {
     const b = new Board(); b.addStroke(line);
@@ -40,5 +40,30 @@ describe('board persistence', () => {
     const b = new Board(); b.addStroke(line);
     expect(() => b.load('{"items":[{"kind":"nope"}]}')).toThrow(); expect(() => b.load('{')).toThrow();
     expect(b.items).toHaveLength(1);
+  });
+});
+
+describe('eraser cuts strokes', () => {
+  const line = (): any => ({ color: '#fff', size: 4, pressure: false, points: [[0, 0, 0.5], [100, 0, 0.5]] });
+  it('leaves both ends of a stroke it crosses in the middle', () => {
+    const b = new Board(); b.addStroke(line());
+    expect(b.eraseAt({ x: 50, y: 0 }, 5)).toBe(true);
+    const parts = b.items.filter(i => i.kind === 'stroke') as any[];
+    expect(parts).toHaveLength(2);
+    const xs = parts.map(p => p.points.map((q: number[]) => q[0]));
+    expect(Math.max(...xs[0])).toBeLessThan(50); expect(Math.min(...xs[1])).toBeGreaterThan(50);
+    expect(Math.max(...xs[0])).toBeGreaterThan(35); expect(Math.min(...xs[1])).toBeLessThan(65);
+  });
+  it('shortens a stroke touched at its end and keeps it as one', () => {
+    const b = new Board(); b.addStroke(line());
+    b.eraseAt({ x: 100, y: 0 }, 10);
+    expect(b.items).toHaveLength(1);
+    expect(Math.max(...(b.items[0] as any).points.map((q: number[]) => q[0]))).toBeLessThan(90);
+  });
+  it('removes a stroke that is entirely under the eraser, and a whole drag is one undo', () => {
+    const b = new Board(); b.addStroke(line());
+    expect(b.eraseAt({ x: 20, y: 0 }, 10)).toBe(true);
+    expect(b.eraseAt({ x: 40, y: 0 }, 10, false)).toBe(true);
+    b.undo(); expect(b.items).toHaveLength(1); expect((b.items[0] as any).points).toHaveLength(2);
   });
 });

@@ -5,7 +5,7 @@ import { loadPoster } from './thumbs';
 import { GifSource, GifSprite } from 'pixi.js/gif';
 import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { getStroke, getStrokePoints } from 'perfect-freehand';
-import { oneCap, uncross } from './outline';
+import { oneCap, STREAMLINE, uncross } from './outline';
 import type { Item, Layer, PixelData, ShapeData, Source, StrokeData } from './board';
 import { cardLines, PLAY, type CardInfo, type CardItem } from './cards';
 import { gray } from './color';
@@ -30,7 +30,7 @@ export function drawStroke(g: Graphics, s: StrokeData) {
     size: s.size,
     thinning: s.pressure ? 0.7 : 0,
     smoothing: 0.5,
-    streamline: 0.4,
+    streamline: STREAMLINE,
     simulatePressure: false,
     last: true,
   };

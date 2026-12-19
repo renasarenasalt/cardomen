@@ -1,5 +1,11 @@
 /** What each published version brought, newest first. Add an entry with every release. */
 export const CHANGES: { version: string; date: string; title: string; items: string[] }[] = [
+  { version: '0.1.8', date: '18 dic 2026', title: 'Borrador de verdad y líneas firmes', items: [
+    'El borrador quita solo lo que toca: una línea se corta y lo demás se queda.',
+    'La cubeta es más rápida con imágenes: ya no las vuelve a leer en cada clic.',
+    'Las líneas ya no se mueven como gelatina: siguen al lápiz sin retraso y no cambian al soltar.',
+    'Inicio muestra tu nombre desde el primer momento.',
+  ] },
   { version: '0.1.7', date: '16 dic 2026', title: 'Notas a mano y modos de fusión', items: [
     'Botón de notas junto a la barra: agrega, borra y arrastra notas al canvas.',
     'Modos de fusión por capa.',

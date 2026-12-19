@@ -1,5 +1,6 @@
 /** Paints canvas items with the 2D context: thumbnails, exports and flattened layers. */
 import { getStroke } from 'perfect-freehand';
+import { STREAMLINE } from './outline';
 import type { Item } from './board';
 import { FONT, labelAt, outline, pixelRects } from './draw-shapes';
 import { blendOf } from './blend';
@@ -120,7 +121,7 @@ export function paintItem(g: CanvasRenderingContext2D, item: Item, env: PaintCon
     g.globalAlpha *= alphaOf(item.color);
     paintNib(g, { ...item, color: tone(item.color.slice(0, 7)) });
   } else {
-    const shape = getStroke(item.points, { size: item.size, thinning: item.pressure ? 0.7 : 0, simulatePressure: false, last: true });
+    const shape = getStroke(item.points, { size: item.size, thinning: item.pressure ? 0.7 : 0, smoothing: 0.5, streamline: STREAMLINE, simulatePressure: false, last: true });
     g.fillStyle = tone(item.color);
     g.beginPath();
     if (shape.length > 2) shape.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
