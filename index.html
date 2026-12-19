@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardomen: mesa de referencias y dibujo para artistas, gratis y sin nube</title>
+<meta name="description" content="Cardomen es una mesa de referencias gratuita y de código abierto para artistas: lienzo infinito, dibujo vector y píxeles, biblioteca y salas compartidas. Sin nube.">
+<meta name="keywords" content="mesa de referencias, referencias para artistas, lienzo infinito, tablero de referencias, dibujo digital, moodboard, código abierto, Windows, macOS, Linux">
+<meta name="author" content="renas">
+<meta name="theme-color" content="#0b2630">
+<link rel="canonical" href="https://renasarenasalt.github.io/cardomen/">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="Cardomen">
+<meta property="og:title" content="Cardomen: tu mesa de referencias para artistas">
+<meta property="og:description" content="Un lienzo sin bordes para soltar imágenes, GIFs, videos y notas, y dibujar encima. Gratis, de código abierto y sin nube.">
+<meta property="og:url" content="https://renasarenasalt.github.io/cardomen/">
+<meta property="og:image" content="https://renasarenasalt.github.io/cardomen/assets/img/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Cardomen: tu mesa de referencias. Canvas sin límites. Sin nube.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cardomen: tu mesa de referencias para artistas">
+<meta name="twitter:description" content="Lienzo sin límites, dibujo vector y píxeles, biblioteca y salas compartidas. Gratis y sin nube.">
+<meta name="twitter:image" content="https://renasarenasalt.github.io/cardomen/assets/img/og.png">
+
+<link rel="preload" href="assets/fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/outfit-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Cardomen",
+  "applicationCategory": "DesignApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "description": "Mesa de referencias gratuita y de código abierto para artistas: lienzo infinito, dibujo vector y píxeles, biblioteca y salas compartidas sin nube.",
+  "inLanguage": "es",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "url": "https://renasarenasalt.github.io/cardomen/",
+  "downloadUrl": "https://github.com/renasarenasalt/cardomen/releases/latest",
+  "codeRepository": "https://github.com/renasarenasalt/cardomen",
+  "author": {"@type": "Person", "name": "renas", "url": "https://github.com/renasarenasalt"},
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<!-- Símbolos reutilizables -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="glyph" viewBox="21 36 141 129"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></symbol>
+    <symbol id="fish" viewBox="0 0 40 20"><rect x="9" y="2" width="30" height="16" rx="7" fill="currentColor"/><path d="M11 10 1 2.500v15z" fill="currentColor"/><circle cx="31" cy="8" r="1.900" fill="#e0fff6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.500-4.500M12 15l4.500-4.500M5 19.500h14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.500 11.500 0 0 0-3.640 22.410c.580.110.790-.250.790-.560v-2c-3.200.700-3.880-1.360-3.880-1.360-.520-1.330-1.280-1.690-1.280-1.690-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.700 1.250 3.360.960.100-.750.400-1.250.730-1.540-2.560-.290-5.240-1.280-5.240-5.690 0-1.260.450-2.290 1.180-3.090-.120-.290-.510-1.460.110-3.050 0 0 .970-.310 3.170 1.180a11 11 0 0 1 5.780 0c2.200-1.490 3.170-1.180 3.170-1.180.630 1.590.230 2.760.110 3.050.740.800 1.180 1.830 1.180 3.090 0 4.420-2.690 5.390-5.260 5.670.410.360.780 1.060.780 2.140v3.170c0 .310.210.670.800.560A11.500 11.500 0 0 0 12 .5z"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#inicio" aria-label="Cardomen, inicio">
+      <img src="assets/img/icon-256.png" width="36" height="36" alt="">
+      Cardomen
+    </a>
+    <nav aria-label="Principal">
+      <a class="hide-m" href="#beneficios">Por qué</a>
+      <a href="#funciones">Funciones</a>
+      <a href="#instalar">Instalar</a>
+      <a class="hide-m" href="#futuro">Futuro</a>
+      <a class="hide-m" href="https://github.com/renasarenasalt/cardomen">GitHub</a>
+      <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest">Descargar</a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido">
+
+<!-- ───────── Portada ───────── -->
+<section class="hero" id="inicio">
+  <div class="school" aria-hidden="true">
+    <span class="fish" style="--x:6%;top:12%;width:46px;animation-duration:78s;animation-delay:-20s"><svg style="animation-duration:5s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:30%;top:26%;width:30px;animation-duration:92s;animation-delay:-61s"><svg style="animation-duration:6.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:12%;top:41%;width:58px;animation-duration:70s;animation-delay:-8s"><svg style="animation-duration:7s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:48%;top:55%;width:34px;animation-duration:84s;animation-delay:-44s"><svg style="animation-duration:5.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:70%;top:68%;width:52px;animation-duration:66s;animation-delay:-30s"><svg style="animation-duration:6s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:22%;top:80%;width:40px;animation-duration:96s;animation-delay:-72s"><svg style="animation-duration:7.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:84%;top:90%;width:28px;animation-duration:88s;animation-delay:-15s"><svg style="animation-duration:5.200s"><use href="#fish"/></svg></span>
+  </div>
+  <div class="wrap">
+    <div class="copy">
+      <p class="wordmark" role="img" aria-label="Cardomen"><svg aria-hidden="true"><use href="#glyph"/></svg>ardomen</p>
+      <h1>Tu mesa de referencias para artistas.</h1>
+      <p class="lead">Un lienzo sin bordes donde sueltas imágenes, GIFs, videos y notas, dibujas encima y tienes todo a la mano, sin abrir una app de dibujo completa. Gratis, de código abierto y sin nube.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Descargar la última versión</a>
+        <a class="btn btn-ghost" href="https://github.com/renasarenasalt/cardomen"><svg aria-hidden="true"><use href="#gh"/></svg>Ver en GitHub</a>
+      </div>
+      <p class="fine">Para Windows, macOS y Linux. La versión de Windows es la más probada.</p>
+    </div>
+    <div class="stage">
+      <div class="win win-main"><img src="assets/img/main.webp" width="1279" height="799" alt="Cardomen con un lienzo lleno de referencias, bocetos y paletas de color, y la barra de herramientas de dibujo abajo" fetchpriority="high"></div>
+      <div class="win win-front"><img src="assets/img/home.webp" width="1279" height="799" alt="Pantalla de inicio de Cardomen con carpetas y lienzos recientes" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Beneficios ───────── -->
+<section class="benefits sec" id="beneficios">
+  <div class="wrap">
+    <h2>Referencias y dibujo en la misma ventana</h2>
+    <p class="intro">Cardomen reúne lo que buscas, lo que bocetas y lo que guardas en un solo lugar, para que no saltes entre cinco programas mientras trabajas.</p>
+    <div class="cols">
+      <div class="col">
+        <h3>Suelta y empieza</h3>
+        <p>Arrastra o pega imágenes, GIFs, videos, notas y texto sobre un lienzo infinito. Abre varios lienzos en pestañas y muévete con el touchpad o la rueda del mouse.</p>
+      </div>
+      <div class="col">
+        <h3>Dibuja encima</h3>
+        <p>Boceta sobre tus referencias con trazos vectoriales o con capas de píxeles, con modos de fusión, color extraído de las imágenes y presión del lápiz.</p>
+      </div>
+      <div class="col">
+        <h3>Tu trabajo se queda contigo</h3>
+        <p>No hay nube ni cuentas. Tus lienzos viven en tu PC, y las salas compartidas conectan equipos directamente, con cifrado y sin pasar por un servidor.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Funciones ───────── -->
+<section class="sec" id="funciones">
+  <div class="wrap">
+    <h2>Lo que puedes hacer con Cardomen</h2>
+    <p class="intro">Estas son capturas reales de la app. Las obras y fotos pertenecen a sus autores y las caras están tapadas a propósito.</p>
+
+    <article class="feature">
+      <div class="text">
+        <h3>Dibujo vector o píxeles, tú eliges</h3>
+        <p>Un interruptor junto a <em>Archivo</em> cambia cómo dibujas. Los dos tipos conviven en capas separadas.</p>
+        <ul class="ticks">
+          <li><strong>Vector:</strong> cada trazo sigue siendo un objeto que puedes mover y escalar.</li>
+          <li><strong>Píxeles:</strong> pinta como en una app de dibujo tradicional y levanta lo pintado para moverlo, girarlo o voltearlo.</li>
+          <li><strong>Pinceles:</strong> lápiz, pincel suave, pincel de profundidad, borrador que corta trazos, cubeta, formas, flechas y selector de zona.</li>
+          <li><strong>Capas</strong> con modos de fusión (multiplicar, pantalla, superponer y más), grupos y aplanar.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="assets/img/pixels.webp" width="1280" height="800" alt="Cardomen en modo Píxeles con trazos rojos y azules y pinceles suaves amarillo y blanco sobre fondo oscuro" loading="lazy"></div>
+        <figcaption>Modo <span class="pill">Píxeles</span> con lápiz, pincel suave y barra de herramientas flotante.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature flip">
+      <div class="text">
+        <h3>Color y navegador, a un lado del lienzo</h3>
+        <p>Saca la paleta de una referencia y busca más imágenes sin salir de la app.</p>
+        <ul class="ticks">
+          <li><strong>Selector de color</strong> con rueda, hex y opacidad, gotero y extracción de cinco colores de cualquier imagen.</li>
+          <li><strong>Paletas con nombre</strong> que puedes poner en el lienzo cuando las necesites.</li>
+          <li><strong>Navegador integrado</strong> para buscar en Google Imágenes o Pinterest y capturar lo que encuentres, como archivo o como enlace.</li>
+          <li><strong>Quitar fondo</strong> que corre en tu máquina, con un modelo que se descarga una sola vez.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="assets/img/color-browser.webp" width="1279" height="799" alt="Cardomen con el selector de color y paletas, el panel de capas y el navegador integrado en Google Imágenes" loading="lazy"></div>
+        <figcaption>Selector de color, capas y navegador integrado trabajando juntos.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature">
+      <div class="text">
+        <h3>Una biblioteca para todo lo que juntas</h3>
+        <p>Imágenes, GIFs, videos, audio, PDFs, notas y paletas, organizados en tus propias carpetas.</p>
+        <ul class="ticks">
+          <li>Filtra por color y encuentra una referencia por su tono.</li>
+          <li>Ábrela junto al lienzo para arrastrar lo que necesites.</li>
+          <li>Inicio con tu portada, una lista de pendientes y tus lienzos recientes.</li>
+          <li>Papelera con vistas previas y restaurar.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="assets/img/library.webp" width="1279" height="799" alt="Biblioteca de Cardomen con carpetas, paletas guardadas y un muro de referencias" loading="lazy"></div>
+        <figcaption>La biblioteca con paletas guardadas y filtro por color.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature flip">
+      <div class="text">
+        <h3>Salas compartidas, de persona a persona</h3>
+        <p>Dibuja y mira referencias con alguien más, a distancia, sin subir nada a ningún servidor.</p>
+        <ul class="ticks">
+          <li>Conexión directa y cifrada entre pares con un código de 8 dígitos.</li>
+          <li>Quien crea la sala decide quién entra.</li>
+          <li>Cada persona elige su color en la sala.</li>
+        </ul>
+      </div>
+      <div class="room-wrap">
+        <img src="assets/img/room.png" width="311" height="300" alt="Tarjeta de sala compartida de Cardomen con tu código, campo para unirte con un código y selector de color" loading="lazy">
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ───────── Y además ───────── -->
+<section class="more sec" id="ademas">
+  <div class="wrap">
+    <h2>Y además, los detalles que se notan</h2>
+    <div class="grid">
+      <div class="item"><h3>Vista en miniatura</h3><p>Abre una imagen, un dibujo o una capa en una ventanita sin marco que se queda encima de otras apps, incluso con Cardomen minimizado.</p></div>
+      <div class="item"><h3>Diez temas</h3><p>Atardecer, Grafito, OLED, Purgito verde, Océano, Vino, Arena y más, con paletas suaves y sin neones.</p></div>
+      <div class="item"><h3>Tres modos de rendimiento</h3><p>Lite, Personalizado y Máximo, cada uno con su pez. Las animaciones se pueden apagar por completo en PCs modestas.</p></div>
+      <div class="item"><h3>Texto y notas</h3><p>Escribe sobre el lienzo con fuente, tamaño, negrita, cursiva, alineación y color, o abre el panel de notas.</p></div>
+      <div class="item"><h3>Exportar</h3><p>Saca tu lienzo como imagen o PDF, o importa archivos desde tu equipo.</p></div>
+      <div class="item"><h3>Atajos de teclado</h3><p>Cambia de herramienta con una tecla (<code>V</code>, <code>P</code>, <code>E</code>, <code>G</code>) y pulsa <code>F1</code> en la app para ver la lista completa.</p></div>
+      <div class="item"><h3>Aspecto por sistema</h3><p>Vidrio líquido en macOS, Mica en Windows y el mismo juego de iconos en ambos.</p></div>
+      <div class="item"><h3>Tour y novedades</h3><p>Un recorrido en el primer inicio y una nota de novedades después de cada actualización.</p></div>
+      <div class="item"><h3>Actualizaciones firmadas</h3><p>La app busca versiones nuevas al abrirse y puede descargarlas sola, o las revisas a mano en Ajustes.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Instalar ───────── -->
+<section class="install sec" id="instalar">
+  <div class="wrap">
+    <h2>Instala Cardomen en tu sistema</h2>
+    <p class="intro">Todos los archivos están en la página de la última versión. Elige el de tu sistema.</p>
+    <div class="cols">
+      <div class="os">
+        <h3>Windows</h3>
+        <p class="file">Instalador <code>setup.exe</code></p>
+        <ul>
+          <li>Se instala solo para tu usuario, sin permisos de administrador.</li>
+          <li>El instalador no tiene certificado de firma de código, así que Windows puede avisar de un editor desconocido: elige <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>.</li>
+          <li>Tus lienzos e imágenes se quedan en <code>Imágenes\Cardomen</code> si desinstalas.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Descargar para Windows</a>
+      </div>
+      <div class="os">
+        <h3>macOS</h3>
+        <p class="file">Imagen de disco <code>.dmg</code></p>
+        <ul>
+          <li>Funciona en Apple Silicon e Intel, desde macOS 11. Ábrelo y arrastra Cardomen a Aplicaciones.</li>
+          <li>La app no está firmada con un certificado de Apple: la primera vez, clic derecho, <strong>Abrir</strong> y de nuevo <strong>Abrir</strong>.</li>
+          <li>Si macOS dice que está «dañada», ejecuta <code>xattr -cr /Applications/Cardomen.app</code> en la Terminal.</li>
+          <li>Todavía no se ha probado en una Mac real, y quitar fondo está desactivado.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Descargar para macOS</a>
+      </div>
+      <div class="os">
+        <h3>Linux</h3>
+        <p class="file"><code>.AppImage</code> o <code>.deb</code></p>
+        <ul>
+          <li>Haz el AppImage ejecutable con <code>chmod +x Cardomen_*.AppImage</code> y ábrelo. También hay un <code>.deb</code> para Debian y Ubuntu.</li>
+          <li>El AppImage se actualiza solo; el <code>.deb</code> no.</li>
+          <li>Quitar fondo está desactivado, y en Wayland la vista en miniatura no puede quedarse encima de otras ventanas.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Descargar para Linux</a>
+      </div>
+    </div>
+    <p class="after">¿Prefieres compilarlo? Necesitas Node.js 20, Rust y, en Windows, las Build Tools de Visual Studio. Los pasos están en el <a href="https://github.com/renasarenasalt/cardomen#readme">README del repositorio</a>.</p>
+  </div>
+</section>
+
+<!-- ───────── Futuro ───────── -->
+<section class="future sec" id="futuro">
+  <div class="wrap">
+    <h2>Hacia dónde va el proyecto</h2>
+    <p class="intro">Cardomen existe para darle a los artistas una herramienta útil sin mensualidad y sin una máquina pesada.</p>
+    <div class="two">
+      <div>
+        <h3>Lo que viene</h3>
+        <ul class="list">
+          <li><strong>Multiplataforma:</strong> las versiones de Linux y macOS empiezan ahora.</li>
+          <li><strong>Un servidor privado</strong> que puedas alojar tú, por ejemplo con Docker, para tus salas.</li>
+          <li><strong>Interfaz en inglés,</strong> además del español.</li>
+          <li><strong>Más dibujo:</strong> selección rectangular y deformación, y capas de píxeles compartidas en las salas.</li>
+          <li><strong>Vista en miniatura en vivo,</strong> no una foto fija.</li>
+        </ul>
+      </div>
+      <div class="never">
+        <h3>Lo que Cardomen no va a hacer</h3>
+        <ul class="list">
+          <li><strong>Almacenamiento en la nube.</strong></li>
+          <li><strong>Cuentas</strong> que no sean privadas.</li>
+          <li><strong>IA de pago.</strong></li>
+        </ul>
+        <p class="note">Nada de lo que viene tiene fecha. El proyecto no tiene fines de lucro y acepta donaciones y recomendaciones.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Cierre ───────── -->
+<section class="closing sec" id="descargar">
+  <div class="wrap">
+    <div class="box">
+      <h2>Pon tus referencias sobre la mesa.</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Descargar Cardomen</a>
+        <a class="btn btn-ghost" href="https://github.com/renasarenasalt/cardomen"><svg aria-hidden="true"><use href="#gh"/></svg>Código en GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#inicio"><img src="assets/img/icon-256.png" width="36" height="36" alt="">Cardomen</a>
+      <p>Mesa de referencias gratuita y de código abierto para artistas. Hecha por <a href="https://github.com/renasarenasalt">renas</a> con Tauri 2, TypeScript, PixiJS y Rust.</p>
+      <div class="apps">
+        <a href="https://github.com/renasarenasalt/seetun" aria-label="Seetun, gestor de fondos de pantalla"><img src="assets/img/app-seetun.png" width="44" height="44" alt=""></a>
+        <a href="https://ko-fi.com/renasarenas" aria-label="Apoyar en Ko-fi"><img src="assets/img/app-kofi.png" width="44" height="44" alt=""></a>
+      </div>
+    </div>
+    <div>
+      <h4>Proyecto</h4>
+      <ul>
+        <li><a href="https://github.com/renasarenasalt/cardomen">Repositorio</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/releases/latest">Última versión</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/issues">Reportar un problema</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/blob/main/README.md">README en inglés</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Más del autor</h4>
+      <ul>
+        <li><a href="https://renasarenasalt.github.io/seetun/">Seetun, fondos de pantalla</a></li>
+        <li><a href="https://ko-fi.com/renasarenas">Apoyar en Ko-fi</a></li>
+      </ul>
+    </div>
+    <p class="legal">Cardomen no aloja ni distribuye imágenes: lo que captures de la web sigue sujeto a los derechos de su autor. Licencia GPL-3.0-or-later con términos adicionales (crédito y nombre), consulta <a href="https://github.com/renasarenasalt/cardomen/blob/main/LICENSE">LICENSE</a>, <a href="https://github.com/renasarenasalt/cardomen/blob/main/NOTICE.md">NOTICE</a> y <a href="https://github.com/renasarenasalt/cardomen/blob/main/TRADEMARKS.md">TRADEMARKS</a> para el nombre y el logo.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://renasarenasalt.github.io/cardomen/sitemap.xml
