@@ -2,7 +2,7 @@ import { flood, grow, insideRings, ringsOf, toFill, type Ring } from './fill';
 import { cellsInside } from './zone';
 import { cellFor, clampSize, MAX_SIZE, MIN_SIZE, outlineFor, savedSize, saveSize } from './brush';
 import { applyIconStyle } from './app-icon';
-import { setWindowEffect, addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, motionOn, setMotion, markTourSeen, tourSeen, markNewsSeen, newsSeen, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
+import { initShell, addColor, barColors, DEFAULT_COLORS, INK, MAX_COLORS, monoIcons, motionOn, markTourSeen, tourSeen, markNewsSeen, newsSeen, removeColor, replaceColor, saveBarColors, saveIconStyle, savedIconStyle, setMonoIcons } from './prefs';
 import './styles.css';
 import '@fontsource/outfit/latin-800.css';
 import { getVersion } from '@tauri-apps/api/app';
@@ -70,9 +70,9 @@ const stage = $('#stage');
 if (desktop) {
   document.body.classList.add('desktop');
   if (navigator.userAgent.includes('Macintosh')) document.body.classList.add('mac');
-  // Mica on Windows, glass or blur on macOS; anything else, or any failure, leaves the window opaque.
-  setWindowEffect(await invoke<string>('window_effect').catch(() => 'none'));
-}
+  // Platform, Lite and the material behind the window (Mica, glass or blur); a failure leaves the window opaque.
+  initShell(await invoke<{ platform: string; lite: boolean; effect: string }>('shell_state').catch(() => undefined));
+} else initShell();
 const view = await createRenderer(stage);
 
 let session: Session = newSession();
@@ -2321,7 +2321,6 @@ async function restore() {
   $('#toggle-shelf').setAttribute('aria-pressed', String(shelfOpen));
   useTheme(theme);
   setMonoIcons(monoIcons());
-  setMotion(motionOn());
   applyIconStyle(savedIconStyle());
   setScreen('home');
   if (desktop) void getVersion().then(v => { version = v; redraw(); });

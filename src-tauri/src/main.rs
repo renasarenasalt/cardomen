@@ -510,12 +510,82 @@ fn app_icon(window: tauri::Window, rgba: Vec<u8>, size: i32) -> Result<(), Strin
     Ok(())
 }
 
-/// What the window got behind its frame: "glass", "vibrancy", "mica" or "none".
-static EFFECT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+/// What the window has behind its frame right now: "glass", "vibrancy", "mica" or "none".
+static EFFECT: std::sync::Mutex<&'static str> = std::sync::Mutex::new("none");
+/// Lite mode: no window material, and the page drops blur, shadows and animation.
+static LITE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+fn lite_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|dir| dir.join("lite.txt"))
+}
+
+fn lite_saved(app: &AppHandle) -> bool {
+    lite_file(app).and_then(|file| fs::read_to_string(file).ok()).is_some_and(|text| text.trim() == "1")
+}
+
+#[derive(serde::Serialize)]
+struct Shell {
+    platform: &'static str,
+    lite: bool,
+    effect: &'static str,
+}
+
+fn shell() -> Shell {
+    Shell {
+        platform: std::env::consts::OS,
+        lite: LITE.load(std::sync::atomic::Ordering::Relaxed),
+        effect: EFFECT.lock().map(|e| *e).unwrap_or("none"),
+    }
+}
+
+/// Puts the system material behind the window, or takes it away. A system that refuses leaves it opaque.
+fn apply_material(window: &tauri::WebviewWindow, on: bool) {
+    #[allow(unused_assignments, unused_mut)]
+    let mut effect: &'static str = "none";
+    #[cfg(target_os = "macos")]
+    {
+        if on {
+            effect = mac_effect(window);
+        } else {
+            let _ = window_vibrancy::clear_liquid_glass(window);
+            let _ = window_vibrancy::clear_vibrancy(window);
+        }
+    }
+    #[cfg(windows)]
+    {
+        if on {
+            if window_vibrancy::apply_mica(window, None).is_ok() {
+                effect = "mica";
+            }
+        } else {
+            let _ = window_vibrancy::clear_mica(window);
+        }
+    }
+    let _ = (window, on);
+    if let Ok(mut now) = EFFECT.lock() {
+        *now = effect;
+    }
+}
+
+/// The platform, whether Lite is on and what the window has behind it, for the page to dress itself.
 #[tauri::command]
-fn window_effect() -> &'static str {
-    if cfg!(windows) { "mica" } else { EFFECT.get().copied().unwrap_or("none") }
+fn shell_state() -> Shell {
+    shell()
+}
+
+/// Turns Lite on or off while the app runs, and remembers it for the next start.
+#[tauri::command]
+fn set_lite(app: AppHandle, on: bool) -> Result<Shell, String> {
+    let file = lite_file(&app).ok_or("sin carpeta de configuración")?;
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(&file, if on { "1" } else { "0" }).map_err(|e| e.to_string())?;
+    LITE.store(on, std::sync::atomic::Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window("main") {
+        apply_material(&window, !on);
+    }
+    Ok(shell())
 }
 
 /// macOS 26 gets Liquid Glass (the regular style, which is public API); older versions get the usual
@@ -603,15 +673,17 @@ fn main() {
                     let _ = _app.set_menu(menu);
                 }
             }
-            #[cfg(target_os = "macos")]
+            let lite = lite_saved(_app.handle());
+            LITE.store(lite, std::sync::atomic::Ordering::Relaxed);
             if let Some(window) = _app.get_webview_window("main") {
+                #[cfg(target_os = "macos")]
                 let _ = mac_toolbar(&window);
-                let _ = EFFECT.set(mac_effect(&window));
+                apply_material(&window, !lite);
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            read_doc, write_doc, set_aside_doc, trash_doc, restore_doc, purge_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, library_path, library_folder, open_path, move_library, set_native_menu, bg_model, app_icon, window_effect,
+            read_doc, write_doc, set_aside_doc, trash_doc, restore_doc, purge_doc, save_image, read_image, fetch_image, read_thumb, save_thumb, save_export, show_in_folder, library_path, library_folder, open_path, move_library, set_native_menu, bg_model, app_icon, shell_state, set_lite,
             room_host, room_join, room_admit, room_expel, room_send, room_leave,
             browser::browser_open, browser::browser_bounds, browser::browser_action
         ])

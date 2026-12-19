@@ -41,7 +41,7 @@ async function paint(style: IconStyle, time: number): Promise<Uint8ClampedArray>
 /** Puts the style on the logo in the page and, in the installed app, on the window and taskbar. */
 export function applyIconStyle(style: IconStyle) {
   document.documentElement.dataset.appIcon = style;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.lite === 'true';
   const gradients = document.querySelector<SVGSVGElement>('#gradients');
   if (still) gradients?.pauseAnimations();
   clearInterval(timer);

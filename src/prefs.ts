@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+
 /** Small choices about how the app looks, kept on this PC. */
 export type IconStyle = 'color' | 'blanco' | 'vivo';
 
@@ -45,23 +47,40 @@ export const removeColor = (list: string[], at: number) => (list.length > 1 ? li
 export const barColors = () => parseColors(read('colores-barra'));
 export const saveBarColors = (list: string[]) => write('colores-barra', JSON.stringify(list));
 
-// ---- animations: on by default; off saves memory on modest PCs ----
-export const motionOn = () => read('animaciones') !== 'no';
-export function setMotion(on: boolean) {
-  write('animaciones', on ? 'si' : 'no');
-  document.documentElement.dataset.motion = on ? 'on' : 'off';
-}
-// ---- window transparency: the effect the system gave the window, and whether the person wants it ----
+// ---- the shell: platform, Lite mode and the material behind the window ----
+// Rust is the source of truth on the desktop (it also owns the window material); the browser keeps Lite in storage.
 let nativeEffect = 'none';
+let lite = read('lite') === 'si';
+let platform = navigator.userAgent.includes('Macintosh') ? 'macos' : navigator.userAgent.includes('Windows') ? 'windows' : 'linux';
 export const windowEffect = () => nativeEffect;
+export const liteOn = () => lite;
 export const glassOn = () => read('transparencia') !== 'no';
-function paintWindow() {
-  const solid = nativeEffect === 'none' || !glassOn();
+/** Animations: on by default, off in Lite. A person who turned them off keeps them off. */
+export const motionOn = () => !lite && read('animaciones') !== 'no';
+export function setMotion(on: boolean) { write('animaciones', on ? 'si' : 'no'); paint(); }
+function paint() {
+  const root = document.documentElement;
+  root.dataset.platform = platform;
+  root.dataset.lite = String(lite);
+  root.dataset.motion = motionOn() ? 'on' : 'off';
+  const solid = lite || nativeEffect === 'none' || !glassOn();
   document.body.classList.toggle('solid', solid);
   document.body.dataset.effect = solid ? 'none' : nativeEffect;
 }
-export function setWindowEffect(effect: string) { nativeEffect = effect; paintWindow(); }
-export function setGlass(on: boolean) { write('transparencia', on ? 'si' : 'no'); paintWindow(); }
+/** What Rust says about the shell, once at start; without it (the browser) the page works out its own. */
+export function initShell(state?: { platform: string; lite: boolean; effect: string }) {
+  if (state) { platform = state.platform; lite = state.lite; nativeEffect = state.effect; write('lite', lite ? 'si' : 'no'); }
+  paint();
+}
+export function setWindowEffect(effect: string) { nativeEffect = effect; paint(); }
+export function setGlass(on: boolean) { write('transparencia', on ? 'si' : 'no'); paint(); }
+/** Lite: the page cuts blur, shadows and motion at once and Rust takes the material off the window. */
+export async function setLite(on: boolean, native = false) {
+  lite = on; write('lite', on ? 'si' : 'no'); paint();
+  if (!native) return;
+  const state = await invoke<{ effect: string }>('set_lite', { on }).catch(() => undefined);
+  if (state) { nativeEffect = state.effect; paint(); }
+}
 export const tourSeen = () => read('tour') === 'visto';
 export const markTourSeen = () => write('tour', 'visto');
 export const newsSeen = () => read('novedades');
