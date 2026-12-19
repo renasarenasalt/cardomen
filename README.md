@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://github.com/renasarenasalt/cardomen"><img src="docs/images/app-cardomen.png" alt="Cardomen" width="64" height="64"></a>
+&nbsp;&nbsp;
+  <a href="https://github.com/renasarenasalt/seetun"><img src="docs/images/app-seetun.png" alt="Seetun" width="64" height="64"></a>
+</p>
+
 <img src="docs/images/banner.png" alt="Cardomen: a reference board for artists" width="100%">
 
 <p align="center">
