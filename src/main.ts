@@ -63,6 +63,7 @@ const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<
 const stage = $('#stage');
 if (desktop) {
   document.body.classList.add('desktop');
+  if (navigator.userAgent.includes('Macintosh')) document.body.classList.add('mac');
   // Mica on Windows, glass or blur on macOS; anything else, or any failure, leaves the window opaque.
   setWindowEffect(await invoke<string>('window_effect').catch(() => 'none'));
 }

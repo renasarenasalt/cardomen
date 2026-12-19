@@ -270,13 +270,46 @@ fn window_effect() -> &'static str {
 #[cfg(target_os = "macos")]
 fn mac_effect(window: &tauri::WebviewWindow) -> &'static str {
     use window_vibrancy::{apply_liquid_glass, apply_vibrancy, LiquidGlassOptions, NSGlassEffectViewStyle, NSVisualEffectMaterial};
-    if apply_liquid_glass(window, LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular).radius(12.0)).is_ok() {
+    if apply_liquid_glass(window, LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular)).is_ok() {
         return "glass";
     }
-    if apply_vibrancy(window, NSVisualEffectMaterial::UnderWindowBackground, None, Some(12.0)).is_ok() {
+    if apply_vibrancy(window, NSVisualEffectMaterial::UnderWindowBackground, None, None).is_ok() {
         return "vibrancy";
     }
     "none"
+}
+
+/// The menu bar a Mac app is expected to have. Undo, redo and select all are left out on purpose:
+/// the canvas handles those keys itself, and a menu item would take them first.
+fn native_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, PredefinedMenuItem as Item, Submenu};
+    let sep = Item::separator(app)?;
+    let sep2 = Item::separator(app)?;
+    let sep3 = Item::separator(app)?;
+    let sep4 = Item::separator(app)?;
+    let program = Submenu::with_items(app, "Cardomen", true, &[
+        &Item::about(app, Some("Acerca de Cardomen"), None)?,
+        &sep,
+        &Item::hide(app, Some("Ocultar Cardomen"))?,
+        &Item::hide_others(app, Some("Ocultar otros"))?,
+        &Item::show_all(app, Some("Mostrar todo"))?,
+        &sep2,
+        &Item::quit(app, Some("Salir de Cardomen"))?,
+    ])?;
+    let edit = Submenu::with_items(app, "Edición", true, &[
+        &Item::cut(app, Some("Cortar"))?,
+        &Item::copy(app, Some("Copiar"))?,
+        &Item::paste(app, Some("Pegar"))?,
+    ])?;
+    let window = Submenu::with_items(app, "Ventana", true, &[
+        &Item::minimize(app, Some("Minimizar"))?,
+        &Item::maximize(app, Some("Zoom"))?,
+        &sep3,
+        &Item::fullscreen(app, Some("Pantalla completa"))?,
+        &sep4,
+        &Item::close_window(app, Some("Cerrar ventana"))?,
+    ])?;
+    Menu::with_items(app, &[&program, &edit, &window])
 }
 
 fn main() {
@@ -290,6 +323,11 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .manage(Shared::default())
         .setup(|_app| {
+            if cfg!(target_os = "macos") {
+                if let Ok(menu) = native_menu(_app.handle()) {
+                    let _ = _app.set_menu(menu);
+                }
+            }
             #[cfg(target_os = "macos")]
             if let Some(window) = _app.get_webview_window("main") {
                 let _ = EFFECT.set(mac_effect(&window));

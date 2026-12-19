@@ -718,3 +718,68 @@ p.made{margin:0 0 12px;padding:0}
 .author p{margin:0 0 10px;color:var(--muted)}
 .cover-art video,video.cover-art{object-fit:cover}
 .cover-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#000a,transparent 70%)}
+
+/* ---- macOS skin: same app, dressed like a Mac one. Nothing here touches other systems. ---- */
+body.mac{font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;cursor:default;box-shadow:none;border-radius:0;--r:8px;--ring:color-mix(in srgb,AccentColor 55%,transparent);--hair:.5px solid color-mix(in srgb,var(--text) 16%,transparent);--lift:0 .5px 0 color-mix(in srgb,#fff 8%,transparent) inset,0 1px 2px #0004}
+@supports not (color:AccentColor){body.mac{--ring:#0a84ff88}}
+body.mac[data-effect=glass],body.mac[data-effect=vibrancy]{border-radius:0}
+body.mac{grid-template-rows:52px minmax(0,1fr)}
+body.mac #window-buttons{display:none}
+body.mac #titlebar{padding-left:82px;padding-right:12px;gap:8px}
+body.mac button{cursor:default;border-radius:var(--r);transition:background-color .12s ease,box-shadow .12s ease}
+body.mac button:active{background:color-mix(in srgb,var(--text) 16%,transparent)}
+body.mac :focus-visible{outline:3px solid var(--ring);outline-offset:0}
+body.mac input,body.mac select,body.mac textarea{font:inherit;cursor:text}
+body.mac select{cursor:default}
+
+/* Toolbar: square-ish controls like NSToolbar items, not round pills. */
+body.mac .nav,body.mac #new-tab{width:30px;height:28px;border-radius:7px;border:0;background:none}
+body.mac .nav:hover,body.mac #new-tab:hover{background:color-mix(in srgb,var(--text) 10%,transparent);backdrop-filter:none}
+body.mac .nav[aria-pressed=true]{background:color-mix(in srgb,var(--text) 15%,transparent);box-shadow:var(--lift)}
+body.mac .divider{height:16px;background:color-mix(in srgb,var(--text) 14%,transparent)}
+body.mac .tab{height:26px;border:0;border-radius:7px;background:none;box-shadow:none;flex-basis:140px;width:140px}
+body.mac .tab:hover{background:color-mix(in srgb,var(--text) 7%,transparent)}
+body.mac .tab[aria-selected=true]{background:color-mix(in srgb,var(--text) 14%,transparent);box-shadow:var(--lift);color:var(--text)}
+body.mac .tab .name{padding-left:10px;line-height:26px;font-weight:500}
+body.mac .tab button{border-radius:5px}
+body.mac .tab input,body.mac .rename{border-radius:6px;border:1px solid AccentColor;box-shadow:0 0 0 3px var(--ring)}
+body.mac #file-menu{height:26px;border-radius:7px;background:none}
+body.mac #file-menu:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
+
+/* Panels: smaller radii, hairline edges, soft layered shadows. */
+body.mac #work,body.mac #home,body.mac #library,body.mac #details{border-radius:10px;border:var(--hair);box-shadow:0 1px 3px #0005,0 8px 24px #0003}
+body.mac #body{padding:0 8px 8px}
+body.mac #search,body.mac .info{border-radius:12px;border:var(--hair);background:color-mix(in srgb,var(--panel) 72%,transparent);backdrop-filter:blur(40px) saturate(1.8);box-shadow:0 0 0 .5px #0006,0 20px 50px #0007}
+body.mac #query{height:30px;border-radius:7px;border:1px solid color-mix(in srgb,var(--text) 18%,transparent);background:color-mix(in srgb,var(--bg) 60%,transparent)}
+body.mac #query:focus{border-color:AccentColor;box-shadow:0 0 0 3px var(--ring)}
+body.mac #bar,body.mac #shape-menu,body.mac .actions{border-radius:14px;border:var(--hair);background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(36px) saturate(1.8);box-shadow:0 0 0 .5px #0006,0 10px 30px #0006}
+body.mac #bar button,body.mac #shape-menu button{border:0;border-radius:8px;width:32px;height:30px}
+body.mac #bar button[aria-pressed=true][data-tool]{background:AccentColor;color:#fff;box-shadow:none}
+body.mac .actions button,body.mac .pair button,body.mac .window footer button{height:26px;border-radius:6px;padding:0 12px;background:color-mix(in srgb,var(--text) 12%,transparent);box-shadow:var(--lift)}
+body.mac button.primary,body.mac .window footer button.primary{background:AccentColor;color:#fff;font-weight:500;box-shadow:0 .5px 0 #fff3 inset,0 1px 2px #0005}
+body.mac button.primary:hover{filter:brightness(1.08);background:AccentColor}
+body.mac #zoom{height:24px;border-radius:6px;background:color-mix(in srgb,var(--text) 10%,transparent)}
+body.mac #notice{border-radius:10px;border:var(--hair);background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(36px) saturate(1.8);box-shadow:0 8px 24px #0006}
+
+/* Menus follow NSMenu: blurred, tight, accent-colored highlight. */
+body.mac .menu{padding:4px;border-radius:10px;border:var(--hair);background:color-mix(in srgb,var(--panel) 70%,transparent);backdrop-filter:blur(40px) saturate(1.8);box-shadow:0 0 0 .5px #0007,0 12px 32px #0007;animation:pop .1s ease-out;transform-origin:top left}
+body.mac .menu button{padding:4px 10px;border-radius:5px;line-height:18px}
+body.mac .menu button:hover,body.mac .menu button:focus-visible{background:AccentColor;color:#fff;outline:0}
+body.mac .menu button:hover kbd{color:#ffffffc0}
+body.mac .menu hr{margin:4px 8px;border-top:var(--hair)}
+body.mac .menu .danger:hover{background:#ff453a;color:#fff}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+
+/* Sheets: dialogs drop in from the top edge, like a macOS sheet. */
+body.mac #modal{background:#0006;backdrop-filter:blur(2px)}
+body.mac .window{border-radius:12px;border:var(--hair);background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(40px) saturate(1.8);box-shadow:0 0 0 .5px #0008,0 24px 70px #000b;animation:sheet .22s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes sheet{from{opacity:0;transform:translateY(-14px) scale(.985)}to{opacity:1;transform:none}}
+body.mac .note-title,body.mac .note-text{border-radius:6px;border:var(--hair)}
+
+/* Scrollbars: thin overlay thumbs, only noticeable while you scroll. */
+body.mac ::-webkit-scrollbar{width:11px;height:11px}
+body.mac ::-webkit-scrollbar-track{background:transparent}
+body.mac ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text) 28%,transparent);border-radius:6px;border:3px solid transparent;background-clip:padding-box}
+body.mac ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--text) 45%,transparent);background-clip:padding-box;border:3px solid transparent}
+body.mac ::selection{background:color-mix(in srgb,AccentColor 45%,transparent)}
+@media (prefers-reduced-motion:reduce){body.mac .menu,body.mac .window{animation:none}}

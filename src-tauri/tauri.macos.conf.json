@@ -1,9 +1,33 @@
 {
   "app": {
-    "windows": [{ "title": "Cardomen", "width": 1280, "height": 800, "dragDropEnabled": false, "decorations": false, "transparent": true, "shadow": true, "minWidth": 960, "minHeight": 640 }]
+    "windows": [
+      {
+        "title": "Cardomen",
+        "width": 1280,
+        "height": 800,
+        "dragDropEnabled": false,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 20
+        },
+        "transparent": true,
+        "shadow": true,
+        "minWidth": 960,
+        "minHeight": 640
+      }
+    ]
   },
   "bundle": {
-    "targets": ["app", "dmg"],
-    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": "-" }
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
   }
 }
