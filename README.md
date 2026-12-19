@@ -126,4 +126,4 @@ Cardomen does not host or distribute images. What you capture from the web stays
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later with additional terms (credit and name), see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Name and logo: see [TRADEMARKS.md](TRADEMARKS.md).

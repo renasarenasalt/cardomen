@@ -126,4 +126,4 @@ Cardomen no aloja ni distribuye imágenes. Lo que captures de la web sigue sujet
 
 ## Licencia
 
-GPL-3.0-or-later. Mira [LICENSE](LICENSE).
+GPL-3.0-or-later con términos adicionales (crédito y nombre), mira [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md). Nombre y logo: mira [TRADEMARKS.md](TRADEMARKS.md).
