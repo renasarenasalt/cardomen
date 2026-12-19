@@ -1,4 +1,4 @@
-<img src="docs/images/banner.png" alt="Cardomen: tu mesa de referencias para Windows" width="100%">
+<img src="docs/images/banner.png" alt="Cardomen: tu mesa de referencias para artistas" width="100%">
 
 <p align="center">
   <a href="README.md">English</a> · <b>Español</b>
