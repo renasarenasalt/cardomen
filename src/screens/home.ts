@@ -110,21 +110,27 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
 }, { rootMargin: '600px' });
 const loads = new WeakMap<Element, () => void>();
 
-/** An entry of a side list: its icon in its color, its name and how many. */
-export function sideButton(glyph: string, color: string, label: HTMLElement, total: number | null, pressed: boolean) {
+/** An entry of a side list: its icon in its color and its name. */
+export function sideButton(glyph: string, color: string, label: HTMLElement, pressed: boolean) {
   const mark = el('span', { className: 'mark' });
   mark.innerHTML = icon(glyph);
   mark.style.color = color;
-  return el('button', { className: 'side', title: label.textContent ?? '', 'aria-pressed': pressed }, mark, label, ...(total === null ? [] : [el('small', { textContent: String(total) })]));
+  return el('button', { className: 'side', title: label.textContent ?? '', 'aria-pressed': pressed }, mark, label);
 }
 
 const PANEL = '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 5v14"/></svg>';
 
 /** The side list of a screen, which can fold down to its icons. */
+const NARROW = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width:720px)');
+let again: (() => void) | null = null;
+NARROW?.addEventListener('change', () => again?.());
 export function sidebar(label: string, redraw: () => void, ...children: Node[]) {
-  const folded = sidebarFolded();
+  again = redraw;
+  // A narrow window has no room for names: only the icons, whatever was chosen.
+  const folded = sidebarFolded() || !!NARROW?.matches;
   const toggle = el('button', { className: 'fold-side', title: folded ? 'Abrir la barra' : 'Plegar la barra', 'aria-label': folded ? 'Abrir la barra' : 'Plegar la barra', 'aria-expanded': !folded });
   toggle.innerHTML = PANEL;
+  if (NARROW?.matches) toggle.style.display = 'none';
   toggle.onclick = () => { foldSidebar(!folded); redraw(); };
   return el('nav', { className: folded ? 'sidebar folded' : 'sidebar', 'aria-label': label }, toggle, ...children);
 }
@@ -358,7 +364,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
   const show = (id: string) => { state.group = id; state.folder = null; state.picked.clear(); act.redraw(); };
   const count = (types: ThingType[] | null) => everything.filter(t => !types || types.includes(t.type)).length;
   const groups = GROUPS.filter(g => g.id !== 'audio' || count(g.types)).map(g => {
-    const b = sideButton(g.icon, g.color, el('span', { textContent: g.label }), g.id === 'inicio' ? null : count(g.types), state.group === g.id && !state.folder);
+    const b = sideButton(g.icon, g.color, el('span', { textContent: g.label }), state.group === g.id && !state.folder);
     b.onclick = () => show(g.id);
     return b;
   });
@@ -396,7 +402,7 @@ export function renderHome(root: HTMLElement, menu: HTMLElement, state: HomeStat
 
   sideFolders.replaceChildren(...library.folders.map(folder => {
     const label = el('span', { textContent: folder });
-    const b = sideButton('carpeta', hue(folder), label, everything.filter(t => t.folder === folder).length, state.folder === folder);
+    const b = sideButton('carpeta', hue(folder), label, state.folder === folder);
     b.onclick = () => { state.folder = folder; state.group = 'todo'; state.picked.clear(); act.redraw(); };
     if (folder !== 'General') b.oncontextmenu = e => { e.preventDefault(); showMenu(menu, e.clientX, e.clientY, folderCommands(folder, label)); };
     dropTarget(b, moving => move(moving, folder), false);

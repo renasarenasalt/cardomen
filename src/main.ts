@@ -1605,7 +1605,8 @@ function redraw() {
 const trashButton = $('#open-trash');
 let trashFrom: Screen = 'home';
 function drawTrashButton() {
-  trashButton.hidden = screen === 'canvas';
+  // Only where there are things to drag into it: not on a canvas, not in Ajustes.
+  trashButton.hidden = screen === 'canvas' || (screen === 'home' && home.group === 'ajustes');
   trashButton.setAttribute('aria-pressed', String(screen === 'trash'));
   const count = library.trash.length, badge = $('#trash-count');
   badge.hidden = !count;
@@ -1889,6 +1890,12 @@ const fileCommands = (): Command[] => [
   { label: 'Nota nueva', keys: 'N', run: () => newNote(screen === 'canvas' ? middle() : undefined) },
   { label: 'Importar archivos…', keys: 'Ctrl+O', run: () => importInput.click() },
   null,
+  ...(desktop ? [
+    { label: 'Abrir carpeta en el explorador', disabled: !inFolder(), run: () => void folderTool('open') },
+    { label: 'Copiar ruta de la carpeta', disabled: !inFolder(), run: () => void folderTool('copy') },
+    { label: 'Cambiar ubicación de la biblioteca…', run: changeLocation },
+    null,
+  ] : []),
   ...(canRemoveBackground ? [{ label: 'Quitar fondo', disabled: screen !== 'canvas' || !images().length, run: () => void cutBackground() }] : []),
   { label: 'Extraer 5 colores', disabled: screen !== 'canvas' || !images().length, run: () => void extractColors() },
   { label: selected.size ? 'Exportar seleccion' : 'Exportar canvas', sub: [
@@ -1909,12 +1916,16 @@ function changeLocation() {
   if (!desktop) return;
   void libraryPath().then(path => askNewLocation(path, () => { notice('Biblioteca movida. Reiniciando…', undefined, true); setTimeout(() => void relaunch(), 900); }));
 }
-const inFolder = () => (screen === 'library' ? shelf.folder : null);
+/** The library folder being looked at, in Biblioteca or in a folder of Inicio. */
+const inFolder = () => (screen === 'library' ? shelf.folder : screen === 'home' && home.group !== 'ajustes' ? home.folder : null);
 
 /** The buttons next to File, only inside one library folder. They come and go through the fog. */
 const folderTools = $('#folder-tools');
 let toolsShown = false;
+let drawnFolder: string | null = null;
 function drawFolderTools() {
+  // Archivo (and the Mac menu bar) carry the same tools: they follow the folder too.
+  if (inFolder() !== drawnFolder) { drawnFolder = inFolder(); drawNativeMenu(); }
   const show = desktop && !!inFolder();
   if (show === toolsShown) return;
   toolsShown = show;
@@ -1924,15 +1935,16 @@ function drawFolderTools() {
   folderTools.classList.add('out');
   setTimeout(() => { if (!toolsShown) { folderTools.hidden = true; folderTools.classList.remove('out'); } }, 200);
 }
-folderTools.onclick = async e => {
-  const tool = (e.target as HTMLElement).closest('button')?.dataset.tool, folder = inFolder();
-  if (!tool || !folder) return;
+async function folderTool(tool: string) {
+  const folder = inFolder();
+  if (!folder) return;
   try {
     if (tool === 'open') await openFolder(getLibrary(), folder);
     else if (tool === 'copy') notice(await copyText(await folderPath(getLibrary(), folder)) ? 'Ruta copiada' : 'No se pudo copiar');
     else changeLocation();
   } catch (err) { notice(`No se pudo: ${err}`); }
-};
+}
+folderTools.onclick = e => { const tool = (e.target as HTMLElement).closest('button')?.dataset.tool; if (tool) void folderTool(tool); };
 
 const libraryCommands = (): Command[] => [
   { label: 'Abrir la biblioteca en el explorador', run: () => void openLibrary() },

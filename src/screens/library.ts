@@ -79,7 +79,7 @@ export function renderLibrary(root: HTMLElement, menu: HTMLElement, state: Libra
   const chip = (folder: string | null) => {
     const count = listEntries(lib, folder).length;
     const label = el('span', { textContent: folder ?? 'Todo' });
-    const button = sideButton(folder ? 'carpeta' : 'todo', folder ? hue(folder) : 'var(--text)', label, count, state.folder === folder);
+    const button = sideButton(folder ? 'carpeta' : 'todo', folder ? hue(folder) : 'var(--text)', label, state.folder === folder);
     button.onclick = () => show(folder);
     const target = folder ?? lib.selected;
     button.ondragover = e => { e.preventDefault(); button.classList.add('over'); };
