@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8>
+<style>
+@font-face{font-family:O;font-weight:700;src:url(../../node_modules/@fontsource/outfit/files/outfit-latin-700-normal.woff2)}
+@font-face{font-family:O;font-weight:400;src:url(../../node_modules/@fontsource/outfit/files/outfit-latin-400-normal.woff2)}
+html,body{margin:0;width:1280px;height:640px;overflow:hidden;font-family:O}
+body{position:relative;background:linear-gradient(120deg,#ffffff 40%,#e8efec);color:#1b2328}
+canvas{position:absolute;inset:0}
+.t{position:absolute;left:72px;top:96px}
+.t img{width:84px;height:84px;border-radius:20px;display:block}
+h1{margin:34px 0 0;font-size:108px;line-height:1;font-weight:700;letter-spacing:-3px;display:flex;align-items:center;height:100px}
+h1 svg{height:74px;margin-right:4px;margin-top:5px;fill:#1b2328}
+.t p{margin:28px 0 0;font-size:26px;line-height:1.4;color:#5a656d}
+.t p b{color:#1b2328}
+.v{position:absolute;left:176px;top:112px;padding:7px 18px;border-radius:99px;background:#8DB600;color:#10170a;font-weight:700;font-size:22px}
+.s{position:absolute;width:660px;border-radius:14px;box-shadow:0 24px 60px #1b232833,0 0 0 1px #1b232818}
+#s1{left:620px;top:28px}
+#s2{left:700px;top:318px}
+</style>
+<body><canvas id=c width=1280 height=640></canvas>
+<div class=t><img src=icon.png>
+<h1><svg viewBox="21 36 141 129"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></svg>ardomen</h1>
+<p><b>Tu mesa de referencias para Windows.</b><br>A reference board for Windows.</p></div>
+<div class=v>1.0.0</div>
+<img class=s id=s1 src=../images/main.png><img class=s id=s2 src=../images/home.png>
+<script>
+const c=document.getElementById('c').getContext('2d');let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+const cols=['#2fa58f','#1f8a8c','#4fbfa5','#1c6f80','#6ccdb0'];
+function fish(x,y,a,z,col,al){c.save();c.translate(x,y);c.rotate(a);c.globalAlpha=al;c.fillStyle=col;
+ c.beginPath();c.roundRect(-z,-z*.5,z*1.7,z,z*.42);c.fill();c.beginPath();c.moveTo(-z*.85,0);c.lineTo(-z*1.6,-z*.55);c.lineTo(-z*1.6,z*.55);c.closePath();c.fill();
+ c.fillStyle='#fff';c.globalAlpha=Math.min(1,al+.2);c.beginPath();c.arc(z*.45,-z*.08,z*.13,0,7);c.fill();c.restore()}
+for(let i=0;i<34;i++){const x=R()*640,y=380+R()*260;fish(x,y,(R()-.5)*.4,7+R()*7,cols[(R()*5)|0],.12+R()*.2)}
+</script>

@@ -1,36 +1,49 @@
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.png">
-  <img src="docs/images/banner-dark.png" alt="cardomen: a reference board for Windows" width="100%">
-</picture>
+<img src="docs/images/banner.png" alt="Cardomen: a reference board for Windows" width="100%">
 
-An open source reference board for artists, built with Tauri, TypeScript and Rust.
+<p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a>
+</p>
 
-Cardomen is a canvas with no edges where you drop images, videos and notes, draw over them and keep everything within reach, without opening a full drawing app. There is no cloud: your work stays on your PC, or as links.
+Cardomen is a free, open source reference board for artists. It is a canvas with no edges where you drop images, GIFs, videos and notes, draw over them and keep everything within reach, without opening a full drawing app. There is no cloud: your work stays on your PC, or as links.
 
-Made by [renas](https://github.com/renasarenasalt).
+Made by [renas](https://github.com/renasarenasalt). Built with Tauri 2, TypeScript, PixiJS and Rust.
 
 ![A canvas with references, sketches and extracted colors](docs/images/main.png)
 
 ## Features
 
+### Canvas
 - **Endless canvas** for images, GIFs, videos, notes and text. Drag and drop or paste anything onto it.
-- **Vector or pixels:** a switch next to *Archivo* changes how you draw. Vector strokes stay objects you can move and scale; pixel layers paint like a traditional drawing app, with lift-and-transform (move, scale, rotate, flip). Both kinds live side by side in separate layers.
-- **Drawing on top:** vector pen, pixel pen, soft brush, a depth brush (one soft edge, one solid), eraser, paint bucket, shapes and arrows that snap. A zone selector keeps paint inside an area.
-- **Layers** with blend modes (multiply, screen, overlay and more), grouping, monochrome and flatten.
-- **Color:** wheel, hex and opacity, eyedropper, five-color extraction and named palettes.
+- **Several canvases** in tabs. Closing the last one leaves you on Home or Library.
+- **Touchpad support:** two-finger pan, pinch to zoom. The mouse wheel zooms.
+- **Notes** with their own panel, and text on the canvas.
+- **Export** to image or PDF.
+
+### Drawing
+- **Vector or pixels:** a switch next to *Archivo* changes how you draw. Vector strokes stay objects you can move and scale. Pixel layers paint like a traditional drawing app, and you can lift paint to move, scale, rotate and flip it. Both kinds live side by side in separate layers, and you can convert a layer to pixels.
+- **Tools:** vector pen, pixel pen, soft brush, depth brush (one soft edge, one solid), eraser that cuts strokes, paint bucket, shapes and arrows that snap, zone selector that keeps paint inside an area. Pen pressure is supported.
+- **Layers** with blend modes (multiply, screen, overlay and more), groups, monochrome and flatten.
+- **Color:** wheel, hex and opacity, eyedropper, five-color extraction, named palettes.
 - **Background removal** that runs on your machine. The model (IS-Net, about 178 MB) is downloaded once and verified.
+
+### Library and browser
 - **Library** for images, GIFs, videos, audio, PDFs, notes and palettes, organised in your own folders. It can sit beside the canvas.
 - **Built-in browser** to search Google Images or Pinterest and capture what you find, as a file or as a link.
-- **Shared rooms:** a direct, encrypted peer-to-peer connection with an 8-digit code. The host decides who comes in.
-- **Export** to image or PDF.
-- **A short guided tour** on first launch (and from the app menu), and an option to turn animations off on modest PCs.
-- **Themes**, custom accent colors and automatic, signed updates.
+- **Home** with a cover you can customise (an animated background, your own image, GIF or video), a to-do list and your recent canvases.
 
-The artwork and photos in these screenshots belong to their authors.
+### Collaboration
+- **Shared rooms:** a direct, encrypted peer-to-peer connection with an 8-digit code. The host decides who comes in. Nothing goes through a server.
 
-## Status
+### Around your desktop
+- **Miniature view:** right-click an image, drawing or layer to open it in a small frameless window that stays on top of other apps, even when Cardomen is minimized. Move it, resize it, zoom it, close it from its right-click menu.
 
-Early work. Windows only for now, and the interface is in Spanish.
+### The app itself
+- **Guided tour** on first launch (and from the app menu), and a "What's new" note after each update.
+- **Animations** you can switch off completely for modest PCs.
+- **Themes**, custom accent colors, settings organised in tabs.
+- **Signed, automatic updates.**
+
+The artwork and photos in these screenshots belong to their authors. Faces are covered on purpose.
 
 ![Vector strokes and pixel brushes on separate layers](docs/images/pixels.png)
 
@@ -41,6 +54,18 @@ Early work. Windows only for now, and the interface is in Spanish.
 ![Color picker, layers and the built-in browser](docs/images/color-browser.png)
 
 <img src="docs/images/room.png" alt="Shared room card" width="311">
+
+## Where the project is going
+
+Cardomen exists to give artists a useful tool without a monthly fee or a heavy machine. That shapes the plan:
+
+- **Cross-platform:** macOS and Linux builds. Today it is Windows only.
+- **A private server you can host:** an option you can run yourself, for example with Docker, so rooms and sharing work on your own server.
+- **More languages inside the app:** the interface is in Spanish today. English is next.
+- **Drawing:** a rectangular selection and distort/warp for pixel layers, pixel layers shared in rooms, and shapes and fills that erase part by part.
+- **Miniature view:** a live view, not a snapshot.
+
+None of these have dates. The project is non-profit and donations and suggestions are welcome. Cardomen will not add cloud storage, accounts that are not private, or paid AI. If the only new things left to build were those, development would stop.
 
 ## Install on Windows
 
@@ -80,7 +105,9 @@ Press `F1` in the app for the full list.
 
 ## Releasing
 
-Every push to `main` that changes more than documentation builds the installer and publishes version `0.1.N`. The key that signs updates is created once with `LLAVE.bat`. Keep a copy of `%USERPROFILE%\.tauri\cardomen.key`: without it, installed apps cannot accept further updates.
+Every push to `main` that changes more than documentation builds the installer and publishes it. The first release was `1.0.0`; later ones are `1.0.N`. The key that signs updates is created once with `LLAVE.bat`. Keep a copy of `%USERPROFILE%\.tauri\cardomen.key` somewhere safe: without it, installed apps cannot accept further updates.
+
+The banner is built from `docs/banner/banner.html`. Replace the screenshots in `docs/images` and render it again at 1280×640.
 
 ## Sources and copyright
 
