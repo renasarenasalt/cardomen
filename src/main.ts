@@ -85,6 +85,8 @@ let tool: Tool = 'pen';
 const SHAPES: Tool[] = ['rect', 'ellipse', 'diamond', 'arrow', 'line'];
 let highlight: string | undefined; // what an arrow end would stick to
 let typing: { id?: string; data?: ShapeData } | null = null;
+/** Shows or hides the text options as the tool and selection change; set once the panel exists. */
+let syncText: () => void = () => {};
 let color = barColors().find(c => c !== INK) ?? '#fedd00';
 let size = savedSize();
 let space = false;
@@ -182,6 +184,7 @@ function refresh() {
   view.setCamera(camera);
   view.sync(board.visible(), selected, action?.type === 'marquee' ? action.rect : null, { highlight, editing: typing?.id, layers: board.layers, active: board.active }, look);
   if (typing) placeLabel();
+  syncText();
   stage.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
   stage.style.backgroundSize = `${24 * camera.zoom}px ${24 * camera.zoom}px`;
   $('#zoom').textContent = `${Math.round(camera.zoom * 100)}%`;
@@ -574,7 +577,13 @@ function useColor(next: string) {
   all('[data-color]').forEach(o => o.setAttribute('aria-pressed', String(o.dataset.color === next)));
   const paintable = chosen().filter(i => i.kind !== 'image' && i.kind !== 'card');
   // With something selected the color applies to it; otherwise it is for drawing next.
+  const live = typing ? typed() : undefined;
+  if (live) {
+    if (typing!.id) board.update(typing!.id, { color: next }); else typing!.data!.color = next;
+    refresh();
+  }
   if (paintable.length) { board.checkpoint(); board.patch(paintable.map(i => ({ ...i, color: next }))); refresh(); }
+  else if (live || tool === 'text') { /* the colour is for the text, not for a new pen */ }
   else if (tool === 'move' || tool === 'erase') setTool('pen');
 }
 
@@ -1017,6 +1026,7 @@ function placeLabel() {
 
 /** Opens the text box on a shape, or for a new free text. */
 function writeLabel(id?: string, data?: ShapeData) {
+  if (!id) selected = new Set();
   typing = { id, data };
   label.value = typed()?.text ?? '';
   label.hidden = false;
@@ -1038,13 +1048,16 @@ function commitLabel() {
       const box = measure(text, from.font, from);
       return { x: from.w ? from.x + from.w / 2 - box.w / 2 : from.x - box.w / 2, y: from.h ? from.y + from.h / 2 - box.h / 2 : from.y - box.h / 2, ...box };
     };
-    if (data) { if (text.trim()) board.addShape({ ...data, ...fit(data), text }); }
+    if (data) { if (text.trim()) { const added = board.addShape({ ...data, ...fit(data), text }); if (data.shape === 'text') selected = new Set([added.id]); } }
     else if (!text.trim() && s.shape === 'text') board.remove(id!);
-    else if (text !== (s.text ?? '')) { board.checkpoint(); board.update(id!, { text: text || undefined, ...fit(s) }); }
+    else {
+      if (text !== (s.text ?? '')) { board.checkpoint(); board.update(id!, { text: text || undefined, ...fit(s) }); }
+      if (s.shape === 'text') selected = new Set([id!]);
+    }
   }
   refresh();
 }
-label.onblur = commitLabel;
+label.onblur = e => { if (typing && textRoot.contains(e.relatedTarget as Node | null)) return; commitLabel(); };
 label.oninput = placeLabel;
 label.onkeydown = e => {
   e.stopPropagation();
@@ -1067,6 +1080,9 @@ const textRoot = $('#text-options');
 const textTargets = (): Shape[] => (typing ? [typed()].filter((s): s is Shape => !!s && s.shape === 'text')
   : board.items.filter((i): i is Shape => i.kind === 'shape' && i.shape === 'text' && selected.has(i.id)));
 const textPanel = setupTextPanel(textRoot, {
+  color: () => dotColor(textTargets()[0]?.color ?? color),
+  pickColor: () => $('#open-colors').click(),
+  done: () => { if (typing) label.focus(); },
   style: () => {
     const t = textTargets()[0];
     return t ? { family: t.family ?? '', size: Math.round(t.font * camera.zoom), bold: !!t.bold, italic: !!t.italic, align: t.align ?? 'center' } : textStyle;
@@ -1096,13 +1112,15 @@ const textPanel = setupTextPanel(textRoot, {
     textPanel.refresh();
   },
 });
-$('#text-tool').onclick = () => {
-  const open = textRoot.hidden;
-  // With a text selected the panel edits it; otherwise it picks the style of the next one.
-  if (tool !== 'text' && !textTargets().length) setTool('text');
-  textPanel.toggle(open);
+$('#text-tool').onclick = () => setTool(tool === 'text' ? 'move' : 'text');
+// The options stay while the text tool is on or a text is selected or being typed.
+syncText = () => {
+  const want = tool === 'text' || textTargets().length > 0;
+  if (want === !textRoot.hidden) return textPanel.refresh();
+  textPanel.toggle(want);
 };
-addEventListener('pointerdown', e => { if (!(e.target as Element).closest('#text-options, #text-tool')) textRoot.hidden = true; }, true);
+// Choosing a colour must not close the text box that is open.
+$('#bar').addEventListener('mousedown', e => { if (typing && (e.target as Element).closest('[data-color],#open-colors')) e.preventDefault(); });
 
 // ---- layers ----
 const layersPanel = $('#layers');
@@ -1794,7 +1812,6 @@ function setTool(next: Tool) {
   $('#shapes').setAttribute('aria-pressed', String(SHAPES.includes(next)));
   if (SHAPES.includes(next)) $('#shapes').innerHTML = $(`#shape-menu [data-tool="${next}"]`).innerHTML;
   $('#shape-menu').hidden = true;
-  if (next !== 'text') textRoot.hidden = true;
   stage.style.cursor = next === 'move' ? 'default' : 'crosshair';
   if (next !== 'move') selected = new Set();
   refresh();

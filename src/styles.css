@@ -887,3 +887,6 @@ body.mac #text-options button{border-radius:6px}
 /* Figures that change while you read them keep their width. */
 #zoom,#trash-count,.tp-size,.badge,.count,output,time,small,kbd,.meta{font-variant-numeric:tabular-nums}
 @supports not (color:AccentColor){:root{--sys:#0a84ff}}
+
+.tp-color{width:28px;padding:0!important;display:grid;place-items:center}
+.tp-color::before{content:'';width:16px;height:16px;border-radius:50%;background:var(--c,#fedd00);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 40%,transparent)}

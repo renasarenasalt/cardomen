@@ -2,15 +2,16 @@
 import { el } from './dom';
 import { familyCss, fontList, type Align, type TextStyle } from './text-style';
 
-export type TextPanel = { style: () => TextStyle; apply: (patch: Partial<TextStyle>) => void };
+export type TextPanel = { style: () => TextStyle; apply: (patch: Partial<TextStyle>) => void; color: () => string; pickColor: () => void; done?: () => void };
 
 const ALIGN: [Align, string][] = [['left', 'M4 6h16M4 10h10M4 14h16M4 18h10'], ['center', 'M4 6h16M7 10h10M4 14h16M7 18h10'], ['right', 'M4 6h16M10 10h10M4 14h16M10 18h10']];
 const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 export function setupTextPanel(root: HTMLElement, panel: TextPanel) {
-  let listOpen = false;
+  let listOpen = false, last = '';
   const draw = () => {
     const now = panel.style();
+    last = JSON.stringify([now, panel.color(), listOpen]);
     const fonts = fontList();
     // Keeping the focus where it is lets the text box stay open while a choice is made.
     const press = (b: HTMLElement) => b.addEventListener('mousedown', e => e.preventDefault());
@@ -39,24 +40,31 @@ export function setupTextPanel(root: HTMLElement, panel: TextPanel) {
     const size = el('input', { className: 'tp-size', type: 'number', min: '4', max: '999', value: String(now.size), title: 'Tamaño', 'aria-label': 'Tamaño' }) as HTMLInputElement;
     const set = (n: number) => { if (Number.isFinite(n)) panel.apply({ size: Math.min(999, Math.max(4, Math.round(n))) }); };
     size.onchange = () => set(size.valueAsNumber);
-    size.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); set(size.valueAsNumber); size.blur(); } e.stopPropagation(); };
+    size.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); set(size.valueAsNumber); panel.done?.(); } e.stopPropagation(); };
     size.onwheel = e => { e.preventDefault(); set(now.size + (e.deltaY < 0 ? 1 : -1)); };
     const stepper = el('span', { className: 'tp-stepper' },
       button('−', false, () => set(now.size - 1), 'tp-step', 'Más pequeño'), size,
       button('+', false, () => set(now.size + 1), 'tp-step', 'Más grande'));
+    const swatch = el('button', { className: 'tp-color', type: 'button', title: 'Color del texto', 'aria-label': 'Color del texto' });
+    swatch.style.setProperty('--c', panel.color());
+    press(swatch);
+    swatch.onclick = () => panel.pickColor();
     const aligns = ALIGN.map(([a, d]) => {
       const b = button('', now.align === a, () => panel.apply({ align: a }), '', { left: 'Izquierda', center: 'Centro', right: 'Derecha' }[a]);
       b.innerHTML = icon(d);
       return b;
     });
     root.replaceChildren(
-      el('div', { className: 'tp-bar' }, family, el('b'), stepper, el('b'),
+      el('div', { className: 'tp-bar' }, family, el('b'), stepper, el('b'), swatch, el('b'),
         button('N', now.bold, () => panel.apply({ bold: !now.bold }), 'tp-b', 'Negrita'),
         button('K', now.italic, () => panel.apply({ italic: !now.italic }), 'tp-i', 'Cursiva'), el('b'), ...aligns),
       list);
   };
   return {
-    refresh: () => { if (!root.hidden && !root.contains(document.activeElement)) draw(); },
+    refresh: () => {
+      if (root.hidden || root.contains(document.activeElement)) return;
+      if (JSON.stringify([panel.style(), panel.color(), listOpen]) !== last) draw(); // only when something changed
+    },
     toggle(open = root.hidden) { root.hidden = !open; listOpen = false; if (open) draw(); },
   };
 }
