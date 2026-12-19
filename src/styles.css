@@ -783,3 +783,17 @@ body.mac ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text) 28%,
 body.mac ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--text) 45%,transparent);background-clip:padding-box;border:3px solid transparent}
 body.mac ::selection{background:color-mix(in srgb,AccentColor 45%,transparent)}
 @media (prefers-reduced-motion:reduce){body.mac .menu,body.mac .window{animation:none}}
+
+/* Folder tools next to File: they arrive and leave through the same fog as everything else. */
+#folder-tools{display:flex;align-items:center;gap:2px;flex:none}
+#folder-tools[hidden]{display:none}
+#folder-tools.in{animation:ghost .26s ease-out}
+#folder-tools.out{animation:ghost-out .2s ease-in forwards;pointer-events:none}
+#folder-tools button{flex:none;height:28px;padding:0 10px;border-radius:14px;color:var(--muted);white-space:nowrap}
+#folder-tools button:hover{color:var(--text);background:color-mix(in srgb,var(--text) 10%,transparent)}
+body.mac #folder-tools button{height:26px;border-radius:7px}
+.path-input{width:100%;margin:8px 0}
+.lib-path{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lib-path code{padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--text) 7%,transparent);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){#folder-tools.in,#folder-tools.out{animation:none}}
+body.mac #file-menu{display:none}

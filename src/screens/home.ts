@@ -19,7 +19,7 @@ import { loadCover, saveCover } from '../cover';
 import { coverBanner } from './cover';
 import { DRAG_TYPE, TYPE_NAMES, allThings, groupThings, listThings, moveThings, type Filter, type Thing, type ThingType } from '../things';
 
-export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'apariencia' | 'portada' | 'novedades' | 'acerca'; picked: Set<string>; anchor: string; renaming: string };
+export type HomeState = { group: string; folder: string | null; query: string; sort: 'date' | 'name' | 'type'; view: 'list' | 'grid'; tab: 'apariencia' | 'portada' | 'biblioteca' | 'novedades' | 'acerca'; picked: Set<string>; anchor: string; renaming: string };
 export const homeState = (): HomeState => ({ group: 'inicio', folder: null, query: '', sort: 'date', view: 'grid', tab: 'apariencia', picked: new Set(), anchor: '', renaming: '' });
 
 export type HomeActions = {
@@ -44,6 +44,7 @@ export type HomeActions = {
   iconStyle: () => IconStyle;
   setIconStyle: (style: IconStyle) => void;
   openPage: (url: string) => void;
+  libraryLocation: () => Promise<{ path: string; open: () => void; copy: () => void; move: () => void } | null>;
 };
 
 /** The side list: each entry is a group of kinds. */
@@ -174,14 +175,30 @@ const STYLES: { id: IconStyle; name: string; note: string }[] = [
 const FISH = '<svg viewBox="21 36 141 129" aria-hidden="true"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></svg>';
 
 function settingsPage(state: HomeState, act: HomeActions) {
-  const tabs = ([['apariencia', 'Apariencia'], ['portada', 'Portada'], ['novedades', 'Novedades'], ['acerca', 'Acerca de']] as const).map(([id, name]) => {
+  const tabs = ([['apariencia', 'Apariencia'], ['portada', 'Portada'], ['biblioteca', 'Biblioteca'], ['novedades', 'Novedades'], ['acerca', 'Acerca de']] as const).map(([id, name]) => {
     const tab = el('button', { className: 'set-tab', role: 'tab', textContent: name, 'aria-selected': state.tab === id });
     tab.onclick = () => { state.tab = id; act.redraw(); };
     return tab;
   });
   return el('section', { className: 'browse' },
     el('header', {}, el('h2', { textContent: 'Ajustes' }), el('div', { className: 'tabs-set', role: 'tablist' }, ...tabs)),
-    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'novedades' ? [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...changes(act.version())] : credits(act))));
+    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'biblioteca' ? librarySettings(act) : state.tab === 'novedades' ? [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...changes(act.version())] : credits(act))));
+}
+
+/** Where the library lives on the disk, and what to do with it. */
+function librarySettings(act: HomeActions): HTMLElement[] {
+  const path = el('code', { textContent: 'Buscando…' });
+  const buttons = el('div', { className: 'lib-path' });
+  void act.libraryLocation().then(where => {
+    if (!where) { path.textContent = 'Solo en la app de escritorio'; return; }
+    path.textContent = where.path;
+    const open = el('button', { textContent: 'Abrir en el explorador' }), copy = el('button', { textContent: 'Copiar ruta' }), move = el('button', { textContent: 'Cambiar ubicación…' });
+    open.onclick = where.open; copy.onclick = where.copy; move.onclick = where.move;
+    buttons.append(open, copy, move);
+  });
+  return [el('h3', { textContent: 'Biblioteca' }),
+    el('p', { className: 'muted made', textContent: 'Cada carpeta de la biblioteca tiene su carpeta real en el disco, con Imagenes, Videos, Audio y Documentos dentro. Entra a una carpeta y usa los botones de arriba para abrirla.' }),
+    el('div', { className: 'lib-path' }, path), buttons];
 }
 
 function appearance(act: HomeActions): HTMLElement[] {

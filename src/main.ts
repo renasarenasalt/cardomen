@@ -41,6 +41,9 @@ import { boundsOf, hit, itemsIn, scaleItem, translate, type Rect } from './selec
 import { aim, blankTile, DENSITY, TILE, canvasOf, ensure, forget, isBlank, keep, onRasterLoad, tileBox, tilesIn, type RasterItem } from './raster';
 import { closeTab, deleteCanvas, duplicateCanvas, newSession, newTab, openCanvas, renameTab, reopenTab, type Session } from './session';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { relaunch } from '@tauri-apps/plugin-process';
+import { askNewLocation, copyText, folderPath, libraryPath, openFolder, openLibrary } from './library-folder';
 import { desktop, keepImage, readDoc, readImage, saveExport, setAside, showInFolder, trashDoc, writeDoc, sourceKey } from './store';
 import { fullUrl, withOriginal } from './thumbs';
 import { canRemoveBackground, removeBackground } from './background';
@@ -1459,6 +1462,7 @@ function openSettings() { home.group = 'ajustes'; setScreen('home'); }
 
 /** Draws the current screen again. */
 function redraw() {
+  queueMicrotask(drawFolderTools);
   if (screen === 'home') renderHome($('#home'), menu, home, {
     session: () => session, library: getLibrary, redraw, board: openBoard,
     apply: next => { library = next.library; session = next.session; drawTabs(); redraw(); scheduleSave(); },
@@ -1476,6 +1480,7 @@ function redraw() {
     version: () => version,
     name: () => profile.name,
     openPage: url => void openPage(url),
+    libraryLocation,
     iconStyle: savedIconStyle,
     setIconStyle: style => { saveIconStyle(style); applyIconStyle(style); redraw(); },
   });
@@ -1520,6 +1525,7 @@ function setScreen(next: Screen) {
   drawTabs();
   if (next === 'canvas') { drawShelf(); dispatchEvent(new Event('resize')); requestAnimationFrame(refresh); }
   else redraw();
+  drawNativeMenu();
 }
 
 async function duplicateBoard(id: string) {
@@ -1734,6 +1740,50 @@ const fileCommands = (): Command[] => [
   ] },
 ];
 
+
+// ---- the real folder behind a library folder ----
+async function libraryLocation() {
+  if (!desktop) return null;
+  const path = await libraryPath();
+  return { path, open: () => void openLibrary(), copy: () => void copyText(path).then(ok => notice(ok ? 'Ruta copiada' : 'No se pudo copiar')), move: changeLocation };
+}
+function changeLocation() {
+  if (!desktop) return;
+  void libraryPath().then(path => askNewLocation(path, () => { notice('Biblioteca movida. Reiniciando…', undefined, true); setTimeout(() => void relaunch(), 900); }));
+}
+const inFolder = () => (screen === 'library' ? shelf.folder : null);
+
+/** The buttons next to File, only inside one library folder. They come and go through the fog. */
+const folderTools = $('#folder-tools');
+let toolsShown = false;
+function drawFolderTools() {
+  const show = desktop && !!inFolder();
+  if (show === toolsShown) return;
+  toolsShown = show;
+  folderTools.classList.remove('in', 'out');
+  if (show) { folderTools.hidden = false; void folderTools.offsetWidth; folderTools.classList.add('in'); return; }
+  void folderTools.offsetWidth;
+  folderTools.classList.add('out');
+  setTimeout(() => { if (!toolsShown) { folderTools.hidden = true; folderTools.classList.remove('out'); } }, 200);
+}
+folderTools.onclick = async e => {
+  const tool = (e.target as HTMLElement).closest('button')?.dataset.tool, folder = inFolder();
+  if (!tool || !folder) return;
+  try {
+    if (tool === 'open') await openFolder(getLibrary(), folder);
+    else if (tool === 'copy') notice(await copyText(await folderPath(getLibrary(), folder)) ? 'Ruta copiada' : 'No se pudo copiar');
+    else changeLocation();
+  } catch (err) { notice(`No se pudo: ${err}`); }
+};
+
+const libraryCommands = (): Command[] => [
+  { label: 'Abrir la biblioteca en el explorador', run: () => void openLibrary() },
+  { label: 'Copiar la ruta de la biblioteca', run: () => void libraryPath().then(copyText).then(ok => notice(ok ? 'Ruta copiada' : 'No se pudo copiar')) },
+  { label: 'Cambiar la ubicación…', run: changeLocation },
+  null,
+  { label: 'Ajustes de biblioteca', run: () => { home.tab = 'biblioteca'; openSettings(); } },
+];
+
 const appCommands = (): Command[] => [
   { label: 'Archivo', sub: fileCommands() },
   { label: 'Canvas', sub: [
@@ -1760,6 +1810,7 @@ const appCommands = (): Command[] => [
     { label: 'Ver todo', keys: 'F', run: onCanvas(fitAll) },
     { label: 'Zoom 100%', keys: '0', run: onCanvas(resetZoom) },
   ] },
+  { label: 'Biblioteca', sub: libraryCommands() },
   null,
   { label: 'Tour de la app', run: tour },
   null,
@@ -1768,6 +1819,35 @@ const appCommands = (): Command[] => [
   { label: 'Ver la bienvenida', run: () => openWelcome(profile, keepProfile) },
   { label: 'Atajos de teclado', keys: 'F1', run: showShortcuts },
 ];
+
+
+// ---- the Mac menu bar: the same commands as the menu of the logo, drawn natively ----
+const nativeActions = new Map<string, () => void>();
+type Spec = { label: string; id?: string; sub?: (Spec | null)[]; disabled?: boolean };
+function toSpec(c: Command, path: string): Spec | null {
+  if (!c) return null;
+  if (c.sub) return { label: c.label, sub: c.sub.map((x, i) => toSpec(x, `${path}.${i}`)) };
+  const id = `m${path}`;
+  if (c.run) nativeActions.set(id, c.run);
+  return { label: c.label, id, disabled: c.disabled || !c.run };
+}
+let nativeTimer: number | undefined;
+function drawNativeMenu() {
+  if (!desktop || !document.body.classList.contains('mac')) return;
+  clearTimeout(nativeTimer);
+  nativeTimer = window.setTimeout(() => {
+    nativeActions.clear();
+    nativeActions.set('ajustes', openSettings);
+    nativeActions.set('actualizaciones', () => { if (updates) void updates.check(); else notice('Las actualizaciones solo funcionan en la app instalada'); });
+    const top = appCommands();
+    const own = (label: string) => top.find(c => c?.label === label) ?? null;
+    const help: Command = { label: 'Ayuda', sub: top.filter(c => c && !c.sub && ['Tour de la app', 'Perfil…', 'Ver la bienvenida', 'Atajos de teclado'].includes(c.label)) };
+    const specs = [own('Archivo'), own('Canvas'), own('Capas'), own('Herramientas'), own('Ver'), own('Biblioteca'), help]
+      .map((c, i) => toSpec(c, String(i))).filter((x): x is Spec => !!x);
+    void invoke('set_native_menu', { specs }).catch(() => {});
+  }, 60);
+}
+if (desktop) void listen<string>('native-menu', e => nativeActions.get(e.payload)?.());
 
 /** Opens a menu under the button that asked for it. */
 function dropdown(button: HTMLElement, commands: Command[]) {
@@ -2106,6 +2186,7 @@ async function restore() {
   setScreen('home');
   if (desktop) void getVersion().then(v => { version = v; redraw(); });
   void updates?.check();
+  drawNativeMenu();
   const saved = await readProfile();
   if (saved) { profile = saved; redraw(); }
   // Someone new gets the whole tour; after an update, only the greeting.
