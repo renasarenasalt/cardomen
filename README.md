@@ -39,7 +39,7 @@ Made by [renas](https://github.com/renasarenasalt). Built with Tauri 2, TypeScri
 
 ### The app itself
 - **Three performance modes**, each with its own fish: **Lite** (hopping fish, no heavy effects), **Personalizado** (grey, you pick what stays on) and **Máximo** (every effect). Chosen in *Settings > Appearance*; the fish you pick is also the loading screen.
-- **Six themes** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco), each with its own muted tone for sidebar icons, the Vector/Pixels switch, the selected tool and primary buttons. No neon.
+- **Ten themes** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco, Océano, Vino, Arena, Niebla), each with its own muted palette for sidebar icons, the Vector/Pixels switch, the selected tool and primary buttons. No neon.
 - **Per-OS look:** liquid-glass bars, menus and buttons plus a native toolbar and a menu bar on macOS, Mica on Windows, and one consistent icon set on both.
 - **Trash** with grouped previews and restore, only where there is something to move (and on the canvas).
 - **Folder tools** (open folder, copy path, change location) in the *Archivo* menu and the Mac menu bar.

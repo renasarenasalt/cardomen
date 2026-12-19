@@ -39,7 +39,7 @@ Hecho por [renas](https://github.com/renasarenasalt). Construido con Tauri 2, Ty
 
 ### La app
 - **Tres modos de rendimiento**, cada uno con su pez: **Lite** (pez saltarín, sin efectos pesados), **Personalizado** (gris, tú eliges qué queda activo) y **Máximo** (todos los efectos). Se eligen en *Ajustes > Apariencia*; el pez elegido es también la pantalla de carga.
-- **Seis temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco), cada uno con su tono suave para los iconos de la barra lateral, el interruptor Vector/Píxeles, la herramienta elegida y los botones principales. Sin neones.
+- **Diez temas** (Atardecer, Grafito, Gris suave, OLED, Purgito verde, Lienzo blanco, Océano, Vino, Arena, Niebla), cada uno con su paleta suave para los iconos de la barra lateral, el interruptor Vector/Píxeles, la herramienta elegida y los botones principales. Sin neones.
 - **Aspecto por sistema:** vidrio líquido en barras, menús y botones, barra de herramientas nativa y barra de menús en macOS; Mica en Windows; y un mismo juego de iconos en ambos.
 - **Papelera** con vistas previas agrupadas y restaurar, solo donde hay algo que mover (y en el lienzo).
 - **Herramientas de carpeta** (abrir carpeta, copiar ruta, cambiar ubicación) en el menú *Archivo* y en la barra de menús de Mac.
