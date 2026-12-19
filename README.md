@@ -59,7 +59,7 @@ The artwork and photos in these screenshots belong to their authors. Faces are c
 
 Cardomen exists to give artists a useful tool without a monthly fee or a heavy machine. That shapes the plan:
 
-- **Cross-platform:** macOS and Linux builds. Today it is Windows only.
+- **Cross-platform:** Linux builds are starting now; macOS is next. Windows is the most tested.
 - **A private server you can host:** an option you can run yourself, for example with Docker, so rooms and sharing work on your own server.
 - **More languages inside the app:** the interface is in Spanish today. English is next.
 - **Drawing:** a rectangular selection and distort/warp for pixel layers, pixel layers shared in rooms, and shapes and fills that erase part by part.
@@ -76,6 +76,12 @@ The installer has no code signing certificate, so Windows may warn about an unkn
 To uninstall: Settings > Apps > Installed apps > Cardomen > Uninstall. Your canvases and images stay in `Pictures\Cardomen`.
 
 The app looks for new versions when it opens. In **Ajustes** you can let them download on their own or check by hand.
+
+## Install on Linux
+
+Download the `.AppImage` from the [latest release](../../releases/latest), make it executable (`chmod +x Cardomen_*.AppImage`) and run it. A `.deb` is also published for Debian and Ubuntu. The AppImage updates itself; the `.deb` does not.
+
+Known limits on Linux for now: background removal does not work yet (WebKitGTK cannot load the model), and on Wayland the miniature view cannot stay on top of other windows. X11 has no such limit.
 
 ## Build from source
 

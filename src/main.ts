@@ -61,6 +61,8 @@ const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
 const stage = $('#stage');
 if (desktop) document.body.classList.add('desktop');
+// Only Windows has mica behind the frame; elsewhere the window is opaque.
+if (desktop && navigator.userAgent.includes('Linux')) document.body.classList.add('solid');
 const view = await createRenderer(stage);
 
 let session: Session = newSession();

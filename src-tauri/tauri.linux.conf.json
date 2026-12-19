@@ -1,0 +1,6 @@
+{
+  "app": {
+    "windows": [{ "title": "Cardomen", "width": 1280, "height": 800, "dragDropEnabled": false, "decorations": false, "transparent": false, "shadow": true, "minWidth": 960, "minHeight": 640 }]
+  },
+  "bundle": { "targets": ["appimage", "deb"] }
+}

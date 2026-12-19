@@ -1,4 +1,4 @@
-# Every push to main builds the Windows installer and publishes it as a release.
+# Every push to main builds the Windows installer and the Linux packages and publishes them as a release.
 # The installed app reads latest.json from the newest release and updates itself.
 name: release
 
@@ -60,6 +60,47 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Cardomen __VERSION__
-          releaseBody: Instala con el archivo setup.exe. La app instalada se actualiza sola.
+          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). Las apps de Windows y el AppImage se actualizan solos.'
+          releaseDraft: false
+          args: --config src-tauri/tauri.release.conf.json
+
+  linux:
+    # Waits for the Windows job so both upload to the same release and the version is already settled.
+    needs: windows
+    runs-on: ubuntu-22.04
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev patchelf libayatana-appindicator3-dev
+      - run: npm ci
+      # 1.0.0 already exists, so this is always 1.0.<run number>, the same number the Windows job used.
+      - run: node scripts/version.mjs ${{ github.run_number }}
+      - id: key
+        run: |
+          if [ "$HAS_KEY" = "true" ] && ! grep -q '"pubkey": ""' src-tauri/tauri.conf.json; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.key.outputs.ready != 'true'
+        run: npm run tauri build
+      - if: steps.key.outputs.ready == 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          tagName: v__VERSION__
+          releaseName: Cardomen __VERSION__
+          releaseBody: 'Windows: instala con el archivo setup.exe. Linux: usa el AppImage (o el .deb). Las apps de Windows y el AppImage se actualizan solos.'
           releaseDraft: false
           args: --config src-tauri/tauri.release.conf.json
