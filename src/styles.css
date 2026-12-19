@@ -903,5 +903,40 @@ body.mac #text-options button{border-radius:6px}
 .mode-splash.leaving{animation:ghost-out .16s ease-in forwards}
 .mode-splash b{font-size:15px;font-weight:600}
 @media (max-width:900px){.modes{grid-template-columns:1fr}}
-.modes + .switch{margin-top:16px}
-.author{margin:20px 0 28px}
+
+/* ---- Ajustes: one rhythm. Sections sit 32px apart, a heading is 12px above what it names, and every line starts where the headings start. ---- */
+.things.settings{padding:24px 32px 72px;display:flex;flex-direction:column;align-items:flex-start}
+.things.settings>*{margin:0;padding:0;max-width:100%}
+.things.settings>*+*{margin-top:12px}
+.things.settings>h3{font-size:12px;font-weight:600;color:var(--muted)}
+.things.settings>*+h3,.things.settings>*+.author,.things.settings>.change+.change{margin-top:32px}
+.things.settings>p,.things.settings .hint{max-width:62ch;line-height:1.5}
+.things.settings>p.muted{padding:0;grid-column:auto}
+.things.settings .switch{align-items:center;gap:10px}
+.things.settings .switch input{flex:none;width:16px;height:16px;margin:0}
+.things.settings .about{gap:12px}
+.things.settings .update-row{gap:12px}
+.things.settings .author{align-self:stretch;margin-top:32px;padding:16px 20px}
+.things.settings .author h3{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.things.settings .author p:last-child{margin-bottom:0}
+.things.settings .credits{gap:8px}
+.things.settings .change{max-width:70ch}
+.things.settings .change small{display:block;margin-top:4px}
+.things.settings .change .party{display:inline-flex;align-items:center;height:28px;margin:8px 0 4px;padding:0 12px;border-radius:14px;background:var(--soft)}
+.things.settings .change ul{margin:12px 0 0}
+.things.settings .modes{align-self:stretch;max-width:816px}
+.things.settings .themes,.things.settings .app-icons{align-self:stretch}
+.things.settings .lib-path{display:flex;gap:8px;flex-wrap:wrap}
+.things.settings code{display:block;padding:8px 12px;border-radius:var(--r-sm);background:var(--soft);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+
+/* ---- Loading: the fish of the chosen mode ---- */
+.fish-wait{display:grid;place-items:center;pointer-events:none;color:var(--muted)}
+.fish-wait canvas{display:block;width:min(100%,120px)!important;height:auto!important;max-height:100%}
+/* On a picture that keeps its shape: laid over it. Without a shape: it brings a small room of its own. */
+.fish-wait.on-picture{position:absolute;inset:0;z-index:1;background:var(--panel)}
+.fish-wait:not(.on-picture){width:100%;aspect-ratio:4/3;background:var(--panel)}
+.fish-wait.roomy{aspect-ratio:16/10;min-height:240px}
+.fish-wait.roomy canvas{width:min(60%,260px)!important}
+.boot-screen{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:var(--bg);animation:ghost .2s ease-out}
+.boot-screen.leaving{animation:ghost-out .16s ease-in forwards}
+.boot-screen .fish-wait canvas{width:min(60vw,260px)!important}

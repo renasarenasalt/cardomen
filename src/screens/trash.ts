@@ -3,6 +3,7 @@ import { entryKey, type Library, type TrashItem } from '../library';
 import { kindOf } from '../media';
 import { closeModal, openModal } from '../modal';
 import { fullUrl, thumbUrl } from '../thumbs';
+import { waiting } from '../waiting';
 
 export type TrashActions = {
   library: () => Library;
@@ -40,7 +41,7 @@ function face(t: TrashItem): HTMLElement {
   const kind = kindOf(t.entry.source);
   if (kind === 'imagen' || kind === 'gif' || kind === 'video') {
     const img = el('img', { alt: nameOf(t), draggable: false });
-    void thumbUrl(t.entry.source).then(u => (img.src = u)).catch(() => (box.textContent = 'Sin vista'));
+    void waiting(img, thumbUrl(t.entry.source)).then(u => (img.src = u)).catch(() => (box.textContent = 'Sin vista'));
     box.append(img);
   } else box.textContent = kind === 'audio' ? 'Audio' : 'PDF';
   return box;

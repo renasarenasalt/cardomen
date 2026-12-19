@@ -61,6 +61,7 @@ import { contains, corners, resizeFromCorner, rotateHandle, rotationTo } from '.
 import { defaultProfile, readProfile, saveProfile, WELCOME, type Profile } from './profile';
 import { openWelcome } from './welcome';
 import { setupRoom } from './room/ui';
+import { bootScreen } from './waiting';
 
 type ImageItem = Extract<Item, { kind: 'image' }>;
 type BoxItem = ImageItem | Shape | CardItem;
@@ -73,6 +74,7 @@ if (desktop) {
   // Platform, Lite and the material behind the window (Mica, glass or blur); a failure leaves the window opaque.
   initShell(await invoke<{ platform: string; lite: boolean; effect: string }>('shell_state').catch(() => undefined));
 } else initShell();
+const bootDone = bootScreen();
 const view = await createRenderer(stage);
 
 let session: Session = newSession();
@@ -2340,6 +2342,7 @@ async function restore() {
   setMonoIcons(monoIcons());
   applyIconStyle(savedIconStyle());
   setScreen('home');
+  bootDone();
   if (desktop) void getVersion().then(v => { version = v; redraw(); });
   void updates?.check();
   drawNativeMenu();
@@ -2350,6 +2353,6 @@ async function restore() {
   else if ((saved.seen ?? 1) < WELCOME) openWelcome(profile, p => { keepProfile(p); afterStart(); }, 'greet');
   else afterStart();
 }
-void restore().catch(error => notice(`No se pudo leer lo guardado: ${error}`));
+void restore().catch(error => { bootDone(); notice(`No se pudo leer lo guardado: ${error}`); });
 
 $('#zone-off').onclick = () => setZone(null);

@@ -2,6 +2,7 @@
 import { CHANGES } from '../changelog';
 import { desktop } from '../store';
 import { fishFor } from '../fish-loaders';
+import { waiting } from '../waiting';
 import { modeSplash } from '../mode-splash';
 import { foldSidebar, glassOn, perfMode, setGlass, setMode, windowEffect, monoIcons, motionOn, setMonoIcons, setMotion, sidebarFolded, type PerfMode, type IconStyle } from '../prefs';
 import type { Board, Source } from '../board';
@@ -132,7 +133,7 @@ function picture(source: Source, kind: ThingType, ratio?: number) {
   const img = el('img', { alt: '', draggable: false });
   // Keeps the picture's place, in its own shape, while it loads.
   if (ratio) img.style.aspectRatio = String(ratio);
-  const load = () => void thumbUrl(source).then(url => (img.src = url)).catch(() => img.replaceWith(svg(kind)));
+  const load = () => void waiting(img, thumbUrl(source)).then(url => (img.src = url)).catch(() => img.replaceWith(svg(kind)));
   if (near) { loads.set(img, load); near.observe(img); } else load();
   return img;
 }
@@ -186,7 +187,7 @@ function settingsPage(state: HomeState, act: HomeActions) {
   });
   return el('section', { className: 'browse' },
     el('header', {}, el('h2', { textContent: 'Ajustes' }), el('div', { className: 'tabs-set', role: 'tablist' }, ...tabs)),
-    el('div', { className: 'things board' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'biblioteca' ? librarySettings(act) : state.tab === 'novedades' ? changes(act.version()) : [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...credits(act)])));
+    el('div', { className: 'things board settings' }, ...(state.tab === 'apariencia' ? appearance(act) : state.tab === 'portada' ? coverSettings(act) : state.tab === 'biblioteca' ? librarySettings(act) : state.tab === 'novedades' ? changes(act.version()) : [...updatesPanel(act.updates(), act.version()), ...authorNote(), ...credits(act)])));
 }
 
 /** Where the library lives on the disk, and what to do with it. */
@@ -194,7 +195,7 @@ function librarySettings(act: HomeActions): HTMLElement[] {
   const path = el('code', { textContent: 'Buscando…' });
   const buttons = el('div', { className: 'lib-path' });
   void act.libraryLocation().then(where => {
-    if (!where) { path.textContent = 'Solo en la app de escritorio'; return; }
+    if (!where) { path.replaceWith(el('p', { className: 'muted', textContent: 'La carpeta real solo existe en la app de escritorio.' })); return; }
     path.textContent = where.path;
     const open = el('button', { textContent: 'Abrir en el explorador' }), copy = el('button', { textContent: 'Copiar ruta' }), move = el('button', { textContent: 'Cambiar ubicación…' });
     open.onclick = where.open; copy.onclick = where.copy; move.onclick = where.move;

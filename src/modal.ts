@@ -1,6 +1,7 @@
 /** The floating window over any screen: note editor, player, lists of help. */
 import { el } from './dom';
 import type { Note } from './library';
+import { waiting } from './waiting';
 
 const root = () => document.querySelector<HTMLElement>('#modal')!;
 let onClose: (() => void) | null = null;
@@ -63,7 +64,7 @@ export function openNote(note: Pick<Note, 'id' | 'title' | 'text' | 'folder'>, a
 
 export function openPlayer(title: string, kind: 'video' | 'audio' | 'pdf', url: Promise<string>) {
   const node = kind === 'pdf' ? el('iframe', { title }) : el(kind, { controls: true, autoplay: true });
-  void url.then(u => (node.src = u)).catch(() => node.replaceWith('No se pudo abrir el archivo'));
+  void waiting(node, url, true).then(u => (node.src = u)).catch(() => node.replaceWith('No se pudo abrir el archivo'));
   openModal(title, [node], () => node.removeAttribute('src'), kind);
 }
 

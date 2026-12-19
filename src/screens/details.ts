@@ -4,6 +4,7 @@ import { isPicture, kindOf } from '../media';
 import { showMenu } from '../menu';
 import { fullUrl } from '../thumbs';
 import { analyse, type LibraryActions, type LibraryState } from './library';
+import { waiting } from '../waiting';
 
 export type DetailsState = { key: string; keys: string[] };
 
@@ -26,7 +27,7 @@ export function renderDetails(root: HTMLElement, menu: HTMLElement, state: Detai
 
   const kind = kindOf(entry.source);
   const img = kind === 'video' || kind === 'audio' ? el(kind, { controls: true }) : kind === 'pdf' ? el('iframe', { title: entry.title || 'PDF' }) : el('img', { alt: entry.title || 'imagen' });
-  fullUrl(entry.source).then(url => (img.src = url)).catch(() => img.replaceWith('No disponible'));
+  waiting(img, fullUrl(entry.source), true).then(url => (img.src = url)).catch(() => img.replaceWith('No disponible'));
   const needed = isPicture(entry.source) && (!entry.colors || !entry.w);
   if (needed) analyse(entry, { library: act.library, save: act.save, set }).then(() => { if (root.isConnected && !root.hidden) act.redraw(); }).catch(() => {});
 
