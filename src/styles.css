@@ -277,11 +277,13 @@ button.primary:hover{background:var(--text);filter:brightness(.92)}
 
 /* ---- shared room ---- */
 #work{container-type:inline-size}
-#room{position:absolute;left:10px;bottom:13px;display:flex;align-items:center;gap:6px;z-index:2}
+#room{position:absolute;left:10px;bottom:12px;display:flex;align-items:center;gap:6px;z-index:2}
 /* A narrow canvas has no room beside the toolbar: sit above it. */
 @container (max-width:1100px){#room{bottom:70px}#room-card{bottom:114px!important}}
 #invite,.face{flex:none;width:36px;height:36px;border-radius:50%;padding:0}
-#invite{background:var(--float);border:1px solid var(--line);font-size:20px;line-height:1;box-shadow:var(--shadow-2)}
+#invite{width:46px;height:46px;border-width:1.5px}
+#invite svg{width:18px;height:18px}
+#invite{background:var(--float);border:1.5px solid var(--line);box-shadow:var(--shadow-2)}
 #invite:hover{background:#2c2f34}
 #faces{display:flex;gap:6px}
 .face{position:relative;border:2px solid var(--c);background:var(--panel);animation:drop-in .55s cubic-bezier(.3,1.4,.5,1) both}
@@ -488,12 +490,13 @@ input.who{flex:none;width:min(320px,100%);height:40px;padding:0 14px;border-radi
 #welcome.greeting .wordmark{font-size:96px;animation:drop-in .9s cubic-bezier(.3,1.4,.5,1) .15s backwards}
 
 /* The greeting keeps the icon's own colors in every theme: lagoon water with a grain. */
-#welcome.greeting{--ink:#0b2630;--foam:#e0fff6;gap:18px;color:var(--ink);background:
+#welcome.greeting,#welcome.tour{--ink:#0b2630;--foam:#e0fff6;gap:18px;color:var(--ink);background:
   radial-gradient(60% 55% at 14% 16%,#f6e3b0,transparent 70%),
   radial-gradient(55% 60% at 100% 100%,#1f5474,transparent 70%),
   linear-gradient(180deg,#d9f6ee 0%,#8fdccd 38%,#55c2b4 66%,#2f6f8f 112%)}
-#welcome.greeting::before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.55;mix-blend-mode:overlay;pointer-events:none}
+#welcome.greeting::before,#welcome.tour::before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.55;mix-blend-mode:overlay;pointer-events:none}
 #welcome.greeting>*:not(.drag){position:relative}
+#welcome.tour>*:not(.drag){position:relative;z-index:1}
 #welcome.greeting p{color:var(--ink)}
 #welcome.greeting>.primary{background:var(--ink);color:var(--foam)}
 #welcome.greeting .wordmark .fish{fill:var(--ink)}
@@ -971,3 +974,51 @@ body.mac #text-options button{border-radius:6px}
 :root[data-platform=macos] .side .mark svg{width:18px;height:18px;stroke-width:1.5}
 :root[data-platform=macos] .nav svg{stroke-width:1.5}
 :root[data-platform=macos] .set-tab[aria-selected=true]{background:color-mix(in srgb,var(--text) 13%,transparent)}
+
+/* ---- the welcome slides: one card of glass, lagoon water behind it ---- */
+#welcome.tour{gap:22px;overflow:hidden}
+#welcome.tour::after{content:"";position:absolute;inset:-20% -10% 0;pointer-events:none;mix-blend-mode:soft-light;opacity:.7;filter:blur(14px);background:repeating-linear-gradient(105deg,transparent 0 90px,#ffffffaa 120px,transparent 190px 300px);animation:tour-rays 18s linear infinite}
+@keyframes tour-rays{from{transform:translateX(-300px)}to{transform:translateX(300px)}}
+#welcome .trail{position:relative;width:min(420px,70vw);height:30px;flex:none}
+#welcome .trail::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;border-radius:2px;background:#0b263033}
+#welcome .trail .fill{position:absolute;left:0;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:var(--ink);transition:width .7s cubic-bezier(.3,1.1,.4,1)}
+#welcome .trail i{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--foam);box-shadow:0 0 0 2px #0b263044}
+#welcome .trail i.done{background:var(--ink)}
+#welcome .trail .fish{position:absolute;top:50%;left:0;width:44px;height:20px;margin:-10px 0 0 -22px;transition:left .7s cubic-bezier(.3,1.1,.4,1);filter:drop-shadow(0 3px 4px #0b263044)}
+#welcome .trail .fish svg{stroke:none;margin:0;width:100%;height:100%;overflow:visible;fill:var(--ink);transition:transform .35s}
+#welcome .trail .fish.back svg{transform:scaleX(-1)}
+#welcome .tail,.welcome-swim .tail{transform-origin:62% 50%;animation:tour-wag .5s ease-in-out infinite alternate}
+.welcome-swim .tail{animation-duration:.22s}
+@keyframes tour-wag{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+/* picture and caption are one body: the scene fades into the text */
+#welcome .wcard{--text:#e0fff6;--muted:#a9dcd6;--panel:#13303a;--bg:#0b2630;--line:#ffffff22;--accent:#e9c58b;--soft:#ffffff14;position:relative;width:min(900px,92vw);max-height:calc(100vh - 150px);overflow:hidden;border-radius:26px;color:var(--text);background:linear-gradient(180deg,#0b2630d9,#0b2630f2);box-shadow:0 0 0 1px #e0fff655,0 1px 0 #ffffff66 inset,0 50px 90px -20px #0b263077,0 18px 30px -10px #0b263055;backdrop-filter:blur(22px) saturate(1.3);animation:tour-bob 7s ease-in-out infinite}
+@keyframes tour-bob{50%{transform:translateY(-6px)}}
+#welcome .wcard::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#ffffff2e 50%,transparent 60%);transform:translateX(-120%);animation:tour-sheen 9s ease-in-out 1.2s infinite}
+@keyframes tour-sheen{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+#welcome .wcard .shot{position:relative;aspect-ratio:900/484;overflow:hidden;background:#1f1e22}
+#welcome .wcard .shot:not(.form)>svg{fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter;margin:0;position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent 100%);mask-image:linear-gradient(180deg,#000 66%,transparent 100%)}
+#welcome .wcard .shot.form{background:linear-gradient(180deg,#13303a,#0b2630)}
+#welcome .wcard .shot.form .card{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;background:none;animation:none;padding:22px 22px 70px}
+#welcome .wcard .cap{position:relative;display:flex;align-items:flex-end;gap:24px;padding:0 30px 26px;margin-top:-54px}
+#welcome .wcard .txt{flex:1;min-width:0}
+#welcome .wcard h1{margin:0;font-size:30px;line-height:1.1;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+#welcome .wcard p{margin:8px 0 0;max-width:520px;font-size:15.5px;color:var(--muted)}
+#welcome .wcard .act{display:flex;gap:8px;align-items:center}
+#welcome.tour .wcard .cap button{height:42px;padding:0 24px;border-radius:999px;transition:transform .2s,background .2s}
+#welcome.tour .wcard .cap button:active{transform:scale(.96)}
+#welcome.tour .wcard .go{background:#e0fff6;color:#0b2630;font-weight:650}
+#welcome.tour .wcard .go:hover{background:#fff}
+#welcome.tour .wcard .ghost{background:none;color:#a9dcd6}
+#welcome.tour .wcard .ghost:hover{color:#e0fff6}
+#welcome.tour>.skip{background:none;border:0;color:#0b2630aa;font-size:13px;height:auto;padding:4px 8px}
+#welcome.tour>.skip:hover{color:var(--ink)}
+#welcome .wcard.in .shot,#welcome .wcard.in .txt h1,#welcome .wcard.in .txt p,#welcome .wcard.in .act{animation:rise .5s cubic-bezier(.25,1.2,.4,1) backwards}
+#welcome .wcard.in .shot{animation-name:tour-in;animation-duration:.55s}
+#welcome .wcard.in .txt h1{animation-delay:.08s}#welcome .wcard.in .txt p{animation-delay:.14s}#welcome .wcard.in .act{animation-delay:.2s}
+@keyframes tour-in{from{opacity:0;filter:blur(6px);transform:scale(.98)}}
+#welcome.closing .wcard{transition:transform .26s ease-in;transform:scale(.96)}
+.welcome-swim{position:fixed;left:0;top:0;z-index:60;pointer-events:none;will-change:transform}
+.welcome-swim svg{stroke:none;margin:0;display:block;width:100%;height:100%;overflow:visible;fill:#0b2630;filter:drop-shadow(0 30px 30px #0b263066)}
+.welcome-swim .eye{fill:#e0fff6}
+html[data-motion=off] #welcome .wcard,html[data-motion=off] #welcome.tour::after,html[data-motion=off] #welcome .wcard::after{animation:none}
+@media (prefers-reduced-motion:reduce){#welcome .wcard,#welcome.tour::after,#welcome .wcard::after,#welcome .tail{animation:none}}

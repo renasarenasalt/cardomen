@@ -4,14 +4,36 @@ import { el } from './dom';
 import { shoal } from './shoal';
 import { avatarNode, squarePhoto, type Profile } from './profile';
 import { FIGURES } from './room/people';
+import { BODY } from './shoal';
+import { mountScene } from './welcome-scenes';
+import { swim, SWIM_MS } from './welcome-swim';
 
 const SLIDES = [
-  { title: 'Tu mesa de referencias', text: 'Pega o arrastra imágenes a un canvas sin límites y dibuja encima.', shot: 'canvas' },
-  { title: 'Todo a mano en Inicio', text: 'Arrastra cualquier cosa sobre otra para crear carpetas, o llévala a un canvas.', shot: 'inicio' },
-  { title: 'Ordena por capas', text: 'Agrupa, oculta, bloquea o pasa a monocromo cada capa.', shot: 'capas' },
-  { title: 'Vector o píxeles', text: 'Dibuja con trazos que se mueven y escalan, o pinta en píxeles como en una app de dibujo. Cada uno en su capa.', shot: 'pixeles' },
-  { title: 'Preséntate', text: 'Se guarda en tu PC. Puedes cambiarlo cuando quieras.', shot: '' },
+  { title: 'Tu mesa de referencias', text: 'Pega o arrastra imágenes a un canvas sin límites y dibuja encima.', scene: 0 },
+  { title: 'Todo a mano en Inicio', text: 'Arrastra una cosa sobre otra para crear carpetas, o llévala a un canvas.', scene: 1 },
+  { title: 'Ordena por capas', text: 'Agrupa, oculta, bloquea o pasa a monocromo cada capa.', scene: 2 },
+  { title: 'Vector o píxeles', text: 'Dibuja con trazos que se mueven y escalan, o pinta en píxeles. Cada uno en su capa.', scene: 3 },
+  { title: 'Preséntate', text: 'Se guarda en tu PC. Puedes cambiarlo cuando quieras.', scene: -1 },
 ];
+
+const SVG = 'http://www.w3.org/2000/svg';
+const quiet = () => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The line along the top: a small fish waits at the step you are on. */
+function makeTrail() {
+  const fish = el('div', { className: 'fish' });
+  fish.innerHTML = `<svg viewBox="-80 -32 160 64" aria-hidden="true"><g class="tail"><path d="M-44-6L-73-21C-66-11-63-5-63 0C-63 5-66 11-73 21L-44 6Z"/></g><path d="${BODY.replace(/L-73 21.*$/, 'Z')}"/><circle cx="46" cy="-4" r="3.4" fill="#e0fff6"/></svg>`;
+  const stops = SLIDES.map((_, i) => { const d = el('i'); d.style.left = `${i / (SLIDES.length - 1) * 100}%`; return d; });
+  return el('div', { className: 'trail', 'aria-hidden': 'true' }, el('div', { className: 'fill' }), ...stops, fish);
+}
+
+function moveTrail(trail: HTMLElement, page: number, back: boolean) {
+  const at = `${page / (SLIDES.length - 1) * 100}%`;
+  trail.querySelector<HTMLElement>('.fish')!.style.left = at;
+  trail.querySelector<HTMLElement>('.fish')!.classList.toggle('back', back);
+  trail.querySelector<HTMLElement>('.fill')!.style.width = at;
+  [...trail.querySelectorAll('i')].forEach((d, i) => d.classList.toggle('done', i <= page));
+}
 
 const button = (textContent: string, run: () => void, className = '') => {
   const b = el('button', { type: 'button', textContent, className });
@@ -25,8 +47,16 @@ export function openWelcome(start: Profile, done: (p: Profile) => void, mode: 'f
   const root = document.querySelector<HTMLElement>('#welcome')!;
   const profile: Profile = { name: start.name, avatar: start.avatar };
   let page = profileOnly ? SLIDES.length - 1 : -1; // -1 is the greeting
-  let back = false;
-  const go = (next: number) => { back = next < page; page = next; draw(); };
+  let back = false, busy = false, trail: HTMLElement | null = null;
+  const go = (next: number) => {
+    if (busy) return;
+    const turning = next < page;
+    // The fish crosses and the step changes while it is in front; with motion off it just changes.
+    if (quiet()) { back = turning; page = next; draw(); return; }
+    busy = true;
+    swim(turning, () => { back = turning; page = next; draw(); });
+    setTimeout(() => { busy = false; }, SWIM_MS);
+  };
 
   const close = (result: Profile) => {
     const finish = () => { root.classList.remove('closing'); root.hidden = true; root.replaceChildren(); done(result); };
@@ -74,20 +104,41 @@ export function openWelcome(start: Profile, done: (p: Profile) => void, mode: 'f
   }
 
   function draw() {
-    root.className = page < 0 ? 'greeting' : back ? 'back-step' : '';
-    if (page < 0) { greeting(); root.querySelector('.drag')!.setAttribute('data-tauri-drag-region', ''); return; }
+    if (page < 0) { root.className = 'greeting'; trail = null; greeting(); root.querySelector('.drag')!.setAttribute('data-tauri-drag-region', ''); return; }
+    if (!root.classList.contains('tour')) {
+      root.replaceChildren();
+      trail = null;
+      root.append(el('div', { className: 'drag', 'data-tauri-drag-region': '' }));
+    }
+    root.className = 'tour';
+    const drag = root.querySelector('.drag')!;
     const slide = SLIDES[page], last = page === SLIDES.length - 1;
-    const body = slide.shot ? el('img', { className: 'card', src: `/welcome/${slide.shot}.jpg`, alt: 'Captura de la app' }) : form();
-    const dots = el('div', { className: 'dots' }, ...(profileOnly ? [] : SLIDES.map((_, n) => el('i', { className: n === page ? 'on' : '' }))));
-    const left = el('div', {}, last || profileOnly ? null : button('Saltar', () => go(SLIDES.length - 1), 'skip'));
-    const right = el('div', { className: 'next' },
-      profileOnly ? button('Cancelar', () => close(start), 'previous') : page ? button('Atrás', () => go(page - 1), 'previous') : null,
-      button(profileOnly ? 'Guardar' : last ? 'Empezar' : 'Siguiente', () => { if (last) close({ ...profile, name: profile.name.trim() }); else go(page + 1); }, 'primary'));
-    root.replaceChildren(body,
-      el('div', { className: 'head' }, el('h1', { textContent: slide.title }), el('p', { textContent: slide.text })),
-      el('nav', {}, left, dots, right),
-      el('div', { className: 'drag' }));
-    root.querySelector('.drag')!.setAttribute('data-tauri-drag-region', '');
+    let shot: HTMLElement, scene: SVGElement | null = null;
+    if (slide.scene >= 0) {
+      const svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('viewBox', '0 0 900 484');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', slide.title);
+      scene = svg;
+      shot = el('div', { className: 'shot' }, svg);
+    } else shot = el('div', { className: 'shot form' }, form());
+    const next = button(profileOnly ? 'Guardar' : last ? 'Empezar' : 'Siguiente', () => { if (last) close({ ...profile, name: profile.name.trim() }); else go(page + 1); }, 'go');
+    const act = el('div', { className: 'act' },
+      profileOnly ? button('Cancelar', () => close(start), 'ghost') : page ? button('Atrás', () => go(page - 1), 'ghost') : null, next);
+    const card = el('div', { className: 'wcard in' }, shot,
+      el('div', { className: 'cap' }, el('div', { className: 'txt' }, el('h1', { textContent: slide.title }), el('p', { textContent: slide.text })), act));
+    if (!profileOnly) {
+      if (!trail) { trail = makeTrail(); root.prepend(trail); }
+      moveTrail(trail, page, back);
+    }
+    root.querySelector('.wcard')?.remove();
+    root.querySelector('.skip')?.remove();
+    root.insertBefore(card, drag);
+    // The paths have to be on the page before the pen can follow them.
+    if (scene) mountScene(scene, slide.scene, quiet());
+    if (!last && !profileOnly) root.insertBefore(button('Saltar introducción', () => go(SLIDES.length - 1), 'skip'), drag);
+    next.focus({ preventScroll: true });
   }
 
   root.hidden = false;
