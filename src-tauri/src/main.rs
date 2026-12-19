@@ -607,7 +607,7 @@ fn mac_effect(window: &tauri::WebviewWindow) -> &'static str {
 #[cfg(target_os = "macos")]
 fn mac_toolbar(window: &tauri::WebviewWindow) -> Option<()> {
     use objc2::{MainThreadMarker, MainThreadOnly};
-    use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowToolbarStyle};
+    use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowCollectionBehavior, NSWindowToolbarStyle};
     use objc2_foundation::NSString;
     let mtm = MainThreadMarker::new()?;
     let raw: *mut NSWindow = window.ns_window().ok()?.cast();
@@ -617,6 +617,9 @@ fn mac_toolbar(window: &tauri::WebviewWindow) -> Option<()> {
     ns.setToolbar(Some(&toolbar));
     ns.setToolbarStyle(NSWindowToolbarStyle::Unified);
     ns.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    // The green button and View > Enter Full Screen need the window to say it can be a full-screen primary.
+    let behavior = ns.collectionBehavior() & !(NSWindowCollectionBehavior::FullScreenNone | NSWindowCollectionBehavior::FullScreenAuxiliary);
+    ns.setCollectionBehavior(behavior | NSWindowCollectionBehavior::FullScreenPrimary);
     Some(())
 }
 
