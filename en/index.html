@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardomen: free reference board for artists, no cloud</title>
+<meta name="description" content="Free, open source reference board and offline moodboard for artists: infinite canvas, vector and pixel drawing, a library and shared rooms. No cloud.">
+<meta name="author" content="renas">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#0b2630">
+<link rel="canonical" href="https://renasarenasalt.github.io/cardomen/en/">
+<link rel="alternate" hreflang="es" href="https://renasarenasalt.github.io/cardomen/">
+<link rel="alternate" hreflang="en" href="https://renasarenasalt.github.io/cardomen/en/">
+<link rel="alternate" hreflang="x-default" href="https://renasarenasalt.github.io/cardomen/">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="../assets/img/favicon-64.png">
+<link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:site_name" content="Cardomen">
+<meta property="og:title" content="Cardomen: your reference board for artists">
+<meta property="og:description" content="An edgeless canvas to drop images, GIFs, videos and notes and draw over them. Free, open source and cloud-free.">
+<meta property="og:url" content="https://renasarenasalt.github.io/cardomen/en/">
+<meta property="og:image" content="https://renasarenasalt.github.io/cardomen/assets/img/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Cardomen: your reference board. Infinite canvas. No cloud.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cardomen: your reference board for artists">
+<meta name="twitter:description" content="An edgeless canvas to drop images, GIFs, videos and notes and draw over them. Free, open source and cloud-free.">
+<meta name="twitter:image" content="https://renasarenasalt.github.io/cardomen/assets/img/og.png">
+
+<link rel="preload" href="../assets/fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/outfit-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/style.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Cardomen",
+  "applicationCategory": "DesignApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "description": "Free, open source reference board and offline moodboard for artists: infinite canvas, vector and pixel drawing, a library and shared rooms. No cloud.",
+  "inLanguage": "en",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "url": "https://renasarenasalt.github.io/cardomen/en/",
+  "image": "https://renasarenasalt.github.io/cardomen/assets/img/icon-256.png",
+  "downloadUrl": "https://github.com/renasarenasalt/cardomen/releases/latest",
+  "codeRepository": "https://github.com/renasarenasalt/cardomen",
+  "author": {
+    "@type": "Person",
+    "name": "renas",
+    "url": "https://github.com/renasarenasalt"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+
+<!-- Símbolos reutilizables -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="glyph" viewBox="21 36 141 129"><path fill-rule="evenodd" d="M160 50C112 24 58 40 36 76L22 100L36 124C58 160 112 176 160 150L140 126C96 138 78 116 78 100S96 62 140 74ZM56 74a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/></symbol>
+    <symbol id="fish" viewBox="0 0 40 20"><rect x="9" y="2" width="30" height="16" rx="7" fill="currentColor"/><path d="M11 10 1 2.500v15z" fill="currentColor"/><circle cx="31" cy="8" r="1.900" fill="#e0fff6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.500-4.500M12 15l4.500-4.500M5 19.500h14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.500 11.500 0 0 0-3.640 22.410c.580.110.790-.250.790-.560v-2c-3.200.700-3.880-1.360-3.880-1.360-.520-1.330-1.280-1.690-1.280-1.690-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.700 1.250 3.360.960.100-.750.400-1.250.730-1.540-2.560-.290-5.240-1.280-5.240-5.690 0-1.260.450-2.290 1.180-3.090-.120-.290-.510-1.460.110-3.050 0 0 .970-.310 3.170 1.180a11 11 0 0 1 5.780 0c2.200-1.490 3.170-1.180 3.170-1.180.630 1.590.230 2.760.110 3.050.740.800 1.180 1.830 1.180 3.090 0 4.420-2.690 5.390-5.260 5.670.410.360.780 1.060.780 2.140v3.170c0 .310.210.670.800.560A11.500 11.500 0 0 0 12 .5z"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Cardomen, home">
+      <img src="../assets/img/icon-256.png" width="36" height="36" alt="">
+      Cardomen
+    </a>
+    <nav aria-label="Main">
+      <a class="hide-m" href="#benefits">Why</a>
+      <a href="#features">Features</a>
+      <a href="#guides">Guides</a>
+      <a href="#install">Install</a>
+      <a class="hide-m" href="#future">Roadmap</a>
+      <a class="hide-m" href="https://github.com/renasarenasalt/cardomen">GitHub</a>
+      <a class="lang" href="../" hreflang="es" lang="es" title="Leer Cardomen en español">Español</a>
+      <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="content">
+
+<!-- ───────── Portada ───────── -->
+<section class="hero" id="top">
+  <div class="school" aria-hidden="true">
+    <span class="fish" style="--x:6%;top:12%;width:46px;animation-duration:78s;animation-delay:-20s"><svg style="animation-duration:5s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:30%;top:26%;width:30px;animation-duration:92s;animation-delay:-61s"><svg style="animation-duration:6.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:12%;top:41%;width:58px;animation-duration:70s;animation-delay:-8s"><svg style="animation-duration:7s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:48%;top:55%;width:34px;animation-duration:84s;animation-delay:-44s"><svg style="animation-duration:5.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:70%;top:68%;width:52px;animation-duration:66s;animation-delay:-30s"><svg style="animation-duration:6s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:22%;top:80%;width:40px;animation-duration:96s;animation-delay:-72s"><svg style="animation-duration:7.500s"><use href="#fish"/></svg></span>
+    <span class="fish" style="--x:84%;top:90%;width:28px;animation-duration:88s;animation-delay:-15s"><svg style="animation-duration:5.200s"><use href="#fish"/></svg></span>
+  </div>
+  <div class="wrap">
+    <div class="copy">
+      <p class="wordmark" role="img" aria-label="Cardomen"><svg aria-hidden="true"><use href="#glyph"/></svg>ardomen</p>
+      <h1>Your reference board for artists.</h1>
+      <p class="lead">A free, open source reference board: an edgeless canvas where you drop images, GIFs, videos and notes, draw over them with vector strokes or pixels, and keep everything on your PC, with no cloud and without opening a full drawing app.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download the latest version</a>
+        <a class="btn btn-ghost" href="https://github.com/renasarenasalt/cardomen"><svg aria-hidden="true"><use href="#gh"/></svg>View on GitHub</a>
+      </div>
+      <p class="fine">For Windows, macOS and Linux. The Windows version is the most tested.</p>
+    </div>
+    <div class="stage">
+      <div class="win win-main"><img src="../assets/img/main.webp" width="1279" height="799" alt="Cardomen, a reference board for artists: an infinite canvas with reference images, sketches and color palettes, and the drawing toolbar at the bottom" fetchpriority="high"></div>
+      <div class="win win-front"><img src="../assets/img/home.webp" width="1279" height="799" alt="Cardomen home screen with folders and recent reference board canvases" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Beneficios ───────── -->
+<section class="benefits sec" id="benefits">
+  <div class="wrap">
+    <h2>References and drawing in the same window</h2>
+    <p class="intro">Cardomen brings together what you look up, what you sketch and what you save in one place, so you do not jump between five programs while you work. Use it as a reference board or as a moodboard that lives on your PC.</p>
+    <div class="cols">
+      <div class="col">
+        <h3>Drop and start</h3>
+        <p>Drag or paste images, GIFs, videos, notes and text onto an infinite canvas. Open several canvases in tabs and move around with the touchpad or the mouse wheel.</p>
+      </div>
+      <div class="col">
+        <h3>Draw on top</h3>
+        <p>Sketch over your references with vector strokes or pixel layers, with blend modes, colors picked from your images and pen pressure.</p>
+      </div>
+      <div class="col">
+        <h3>Your work stays with you</h3>
+        <p>There is no cloud and no accounts. Your canvases live on your PC, and shared rooms connect computers directly, encrypted and without going through a server. You can build boards and draw offline: only the built-in browser, the rooms and the one-time download of the background-removal model use the internet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Funciones ───────── -->
+<section class="sec" id="features">
+  <div class="wrap">
+    <h2>What you can do with Cardomen</h2>
+    <p class="intro">These are real screenshots of the app. The artwork and photos belong to their authors and faces are covered on purpose.</p>
+
+    <article class="feature">
+      <div class="text">
+        <h3>Vector or pixel drawing, your choice</h3>
+        <p>A switch next to <em>Archivo</em> (File) changes how you draw. Both kinds live side by side in separate layers.</p>
+        <ul class="ticks">
+          <li><strong>Vector:</strong> every stroke stays an object you can move and scale.</li>
+          <li><strong>Pixels:</strong> paint like a traditional drawing app and lift the paint to move, rotate or flip it.</li>
+          <li><strong>Brushes:</strong> pen, soft brush, depth brush, an eraser that cuts strokes, paint bucket, shapes, arrows and a zone selector.</li>
+          <li><strong>Layers</strong> with blend modes (multiply, screen, overlay and more), groups and flatten.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="../assets/img/pixels.webp" width="1280" height="800" alt="Pixel drawing in Cardomen: red and blue strokes and soft yellow and white brushes on a dark background" loading="lazy"></div>
+        <figcaption><span class="pill">Pixels</span> mode with the pen, the soft brush and the floating toolbar.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature flip">
+      <div class="text">
+        <h3>Color and browser, beside the canvas</h3>
+        <p>Pull a palette from a reference and look for more images without leaving the app.</p>
+        <ul class="ticks">
+          <li><strong>Color picker</strong> with a wheel, hex and opacity, an eyedropper and five-color extraction from any image.</li>
+          <li><strong>Named palettes</strong> that you can place on the canvas whenever you need them.</li>
+          <li><strong>Built-in browser</strong> to search Google Images or Pinterest and capture what you find, as a file or as a link.</li>
+          <li><strong>Background removal</strong> that runs on your machine, with a model that is downloaded once.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="../assets/img/color-browser.webp" width="1279" height="799" alt="Color picker and palettes, the layers panel and the built-in browser on Google Images inside Cardomen" loading="lazy"></div>
+        <figcaption>Color picker, layers and built-in browser working together.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature">
+      <div class="text">
+        <h3>A library for everything you collect</h3>
+        <p>Images, GIFs, videos, audio, PDFs, notes and palettes, organized in your own folders.</p>
+        <ul class="ticks">
+          <li>Filter by color and find a reference by its hue.</li>
+          <li>Open it beside the canvas to drag in what you need.</li>
+          <li>A Home with your cover, a to-do list and your recent canvases.</li>
+          <li>Trash with previews and restore.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="win"><img src="../assets/img/library.webp" width="1279" height="799" alt="Cardomen image library for references with folders, saved palettes and a wall of references" loading="lazy"></div>
+        <figcaption>The library with saved palettes and color filter.</figcaption>
+      </figure>
+    </article>
+
+    <article class="feature flip">
+      <div class="text">
+        <h3>Shared rooms, person to person</h3>
+        <p>Draw and look at references with someone else, remotely, without uploading anything to a server.</p>
+        <ul class="ticks">
+          <li>A direct, encrypted peer-to-peer connection with an 8-digit code.</li>
+          <li>Whoever creates the room decides who comes in.</li>
+          <li>Each person picks their color in the room.</li>
+        </ul>
+      </div>
+      <div class="room-wrap">
+        <img src="../assets/img/room.png" width="311" height="300" alt="Cardomen shared room: your code, a field to join with another code and the color selector" loading="lazy">
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ───────── Y además ───────── -->
+<section class="more sec" id="more">
+  <div class="wrap">
+    <h2>And the details you notice</h2>
+    <div class="grid">
+      <div class="item"><h3>Miniature view</h3><p>Open an image, a drawing or a layer in a small frameless window that stays on top of other apps, even with Cardomen minimized.</p></div>
+      <div class="item"><h3>Ten themes</h3><p>Atardecer, Grafito, OLED, Purgito verde, Océano, Vino, Arena and more, with muted palettes and no neon.</p></div>
+      <div class="item"><h3>Three performance modes</h3><p>Lite, Personalizado and Máximo, each with its own fish. Animations can be switched off completely on modest PCs.</p></div>
+      <div class="item"><h3>Text and notes</h3><p>Write on the canvas with font, size, bold, italic, alignment and color, or open the notes panel.</p></div>
+      <div class="item"><h3>Export</h3><p>Export your canvas as an image or PDF, or import files from your computer.</p></div>
+      <div class="item"><h3>Keyboard shortcuts</h3><p>Switch tools with a single key (<code>V</code>, <code>P</code>, <code>E</code>, <code>G</code>) and press <code>F1</code> in the app for the full list.</p></div>
+      <div class="item"><h3>A look for each system</h3><p>Liquid glass on macOS, Mica on Windows and the same icon set on both.</p></div>
+      <div class="item"><h3>Tour and what's new</h3><p>A guided tour on first launch and a what's-new note after each update.</p></div>
+      <div class="item"><h3>Signed updates</h3><p>The app looks for new versions when it opens and can download them on its own, or you can check by hand in Ajustes (Settings).</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Guías ───────── -->
+<section class="sec" id="guides">
+  <div class="wrap">
+    <h2>Guides to get the most out of your reference board</h2>
+    <p class="intro">Two short guides, written from what Cardomen does today.</p>
+    <div class="gcards">
+      <article class="gcard"><h3><a href="guides/digital-reference-board/">How to build a digital reference board</a></h3><p>A full workflow: collect images, organize them in the library, pull palettes, take notes and draw on top.</p></article>
+      <article class="gcard"><h3><a href="guides/vector-or-pixels/">Vector or pixel drawing: which to use</a></h3><p>When each mode fits as you sketch over your references, with the tools and shortcuts of each.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Instalar ───────── -->
+<section class="install sec" id="install">
+  <div class="wrap">
+    <h2>Install Cardomen on your system</h2>
+    <p class="intro">All files are on the latest release page. Pick the one for your system.</p>
+    <div class="cols">
+      <div class="os">
+        <h3>Windows</h3>
+        <p class="file"><code>setup.exe</code> installer</p>
+        <ul>
+          <li>Installs for your user only, without administrator rights.</li>
+          <li>The installer has no code signing certificate, so Windows may warn about an unknown publisher: choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Your canvases and images stay in <code>Pictures\Cardomen</code> if you uninstall.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download for Windows</a>
+      </div>
+      <div class="os">
+        <h3>macOS</h3>
+        <p class="file">Disk image <code>.dmg</code></p>
+        <ul>
+          <li>Works on Apple Silicon and Intel, from macOS 11. Open it and drag Cardomen to Applications.</li>
+          <li>The app is not signed with an Apple certificate: the first time, right-click, choose <strong>Open</strong>, then <strong>Open</strong> again.</li>
+          <li>If macOS says it is "damaged", run <code>xattr -cr /Applications/Cardomen.app</code> in Terminal.</li>
+          <li>It has not been tested on a real Mac yet, and background removal is switched off.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download for macOS</a>
+      </div>
+      <div class="os">
+        <h3>Linux</h3>
+        <p class="file"><code>.AppImage</code> or <code>.deb</code></p>
+        <ul>
+          <li>Make the AppImage executable with <code>chmod +x Cardomen_*.AppImage</code> and run it. There is also a <code>.deb</code> for Debian and Ubuntu.</li>
+          <li>The AppImage updates itself; the <code>.deb</code> does not.</li>
+          <li>Background removal is switched off, and on Wayland the miniature view cannot stay on top of other windows.</li>
+        </ul>
+        <a class="btn btn-dark" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download for Linux</a>
+      </div>
+    </div>
+    <p class="after">Prefer to build it? You need Node.js 20, Rust and, on Windows, the Visual Studio Build Tools. The steps are in the <a href="https://github.com/renasarenasalt/cardomen#readme">repository README</a>.</p>
+  </div>
+</section>
+
+<!-- ───────── Futuro ───────── -->
+<section class="future sec" id="future">
+  <div class="wrap">
+    <h2>Where the project is going</h2>
+    <p class="intro">Cardomen exists to give artists a useful tool without a monthly fee or a heavy machine.</p>
+    <div class="two">
+      <div>
+        <h3>What is coming</h3>
+        <ul class="list">
+          <li><strong>Cross-platform:</strong> Linux and macOS builds are starting now.</li>
+          <li><strong>A private server</strong> you can host yourself, for example with Docker, for your rooms.</li>
+          <li><strong>English interface,</strong> in addition to Spanish.</li>
+          <li><strong>More drawing:</strong> rectangular selection and warp, and pixel layers shared in rooms.</li>
+          <li><strong>Live miniature view,</strong> not a snapshot.</li>
+        </ul>
+      </div>
+      <div class="never">
+        <h3>What Cardomen will not do</h3>
+        <ul class="list">
+          <li><strong>Cloud storage.</strong></li>
+          <li><strong>Accounts</strong> that are not private.</li>
+          <li><strong>Paid AI.</strong></li>
+        </ul>
+        <p class="note">None of this has dates. The project is non-profit and donations and suggestions are welcome.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Cierre ───────── -->
+<section class="closing sec" id="download">
+  <div class="wrap">
+    <div class="box">
+      <h2>Put your references on the table.</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/renasarenasalt/cardomen/releases/latest"><svg aria-hidden="true"><use href="#down"/></svg>Download Cardomen</a>
+        <a class="btn btn-ghost" href="https://github.com/renasarenasalt/cardomen"><svg aria-hidden="true"><use href="#gh"/></svg>Source on GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#top"><img src="../assets/img/icon-256.png" width="36" height="36" alt="">Cardomen</a>
+      <p>Free, open source reference board for artists. Made by <a href="https://github.com/renasarenasalt">renas</a> with Tauri 2, TypeScript, PixiJS and Rust.</p>
+      <div class="apps">
+        <a href="https://github.com/renasarenasalt/seetun" aria-label="Seetun, wallpaper manager"><img src="../assets/img/app-seetun.png" width="44" height="44" alt=""></a>
+        <a href="https://ko-fi.com/renasarenas" aria-label="Support on Ko-fi"><img src="../assets/img/app-kofi.png" width="44" height="44" alt=""></a>
+      </div>
+    </div>
+    <div>
+      <h4>Project</h4>
+      <ul>
+        <li><a href="https://github.com/renasarenasalt/cardomen">Repository</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/releases/latest">Latest release</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/issues">Report a problem</a></li>
+        <li><a href="https://github.com/renasarenasalt/cardomen/blob/main/README.md">README</a></li>
+        <li><a href="guides/digital-reference-board/">Guide: digital reference board</a></li>
+        <li><a href="guides/vector-or-pixels/">Guide: vector or pixels</a></li>
+        <li><a href="../" hreflang="es" lang="es">Versión en español</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>More by the author</h4>
+      <ul>
+        <li><a href="https://renasarenasalt.github.io/seetun/" hreflang="en">Seetun, an anime wallpaper manager</a></li>
+        <li><a href="https://ko-fi.com/renasarenas">Support on Ko-fi</a></li>
+      </ul>
+    </div>
+    <p class="legal">Cardomen does not host or distribute images: what you capture from the web stays subject to its author's rights. GPL-3.0-or-later license with additional terms (credit and name), see <a href="https://github.com/renasarenasalt/cardomen/blob/main/LICENSE">LICENSE</a>, <a href="https://github.com/renasarenasalt/cardomen/blob/main/NOTICE.md">NOTICE</a> and <a href="https://github.com/renasarenasalt/cardomen/blob/main/TRADEMARKS.md">TRADEMARKS</a> for the name and logo.</p>
+  </div>
+</footer>
+</body>
+</html>
