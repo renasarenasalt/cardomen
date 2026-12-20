@@ -60,9 +60,7 @@ ul{padding:0;list-style:none}
 .top nav .btn:hover{color:var(--ink)}
 
 /* ───────── portada ───────── */
-.hero{position:relative;overflow:hidden;background:
-  radial-gradient(900px 520px at 78% 30%,#1c5663 0%,transparent 70%),
-  linear-gradient(180deg,#0e2f3b 0%,var(--deep) 55%,var(--deeper) 100%)}
+.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#123541 0%,var(--deep) 55%,var(--deeper) 100%)}
 .hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center;padding-block:clamp(48px,7vw,96px) clamp(48px,6vw,80px)}
 .wordmark{display:flex;align-items:center;font-weight:700;font-size:clamp(52px,7.1vw,98px);line-height:1;letter-spacing:-.045em;color:var(--foam);margin-bottom:28px}
 .wordmark svg{height:.72em;aspect-ratio:141/129;width:auto;fill:currentColor;margin-right:.03em;margin-top:.05em;flex:none}
@@ -130,7 +128,7 @@ section{position:relative}
 .install .cols{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,3vw,44px)}
 .os{display:flex;flex-direction:column;border-top:4px solid var(--ink);padding-top:22px}
 .os h3{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.os .file{margin-top:6px;font-weight:600;color:var(--reef);font-size:16px}
+.os .file{margin-top:6px;font-weight:600;color:#17705f;font-size:16px}
 .os ul{margin-top:18px;display:grid;gap:12px;color:var(--ink-soft);font-size:16.5px;line-height:1.5}
 .os li{padding-left:18px;position:relative}
 .os li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--lagoon)}
@@ -210,6 +208,9 @@ footer .legal{grid-column:1/-1;border-top:1px solid var(--line);padding-top:24px
 
 
 /* ───────── idioma, guías ───────── */
+.top nav a.lang .ls{display:none}
+@media (max-width:720px){.top nav a.lang{padding:3px 10px}.top nav a.lang .lf{display:none}.top nav a.lang .ls{display:inline}}
+
 .top nav a.lang{border:1px solid var(--line);border-radius:999px;padding:3px 13px;font-size:14px;color:var(--foam)}
 .top nav a.lang:hover{border-color:var(--mist)}
 .gcards{margin-top:40px;display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
@@ -229,10 +230,10 @@ footer .legal{grid-column:1/-1;border-top:1px solid var(--line);padding-top:24px
 .gfig{margin:32px 0 6px}
 .guide h2{margin-top:44px;font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:700;letter-spacing:-.02em}
 .guide p,.guide ul,.guide ol,.guide table{margin-top:14px}
-.guide p{color:#e0fff6ee}
-.guide .plain{list-style:disc;padding-left:1.3em;display:grid;gap:9px;color:#e0fff6ee}
+.guide p{color:var(--foam)}
+.guide .plain{list-style:disc;padding-left:1.3em;display:grid;gap:9px;color:var(--foam)}
 .guide .plain li::marker{color:var(--lagoon)}
-.guide .steps{counter-reset:s;display:grid;gap:12px;color:#e0fff6ee}
+.guide .steps{counter-reset:s;display:grid;gap:12px;color:var(--foam)}
 .guide .steps li{counter-increment:s;position:relative;padding-left:44px}
 .guide .steps li::before{content:counter(s);position:absolute;left:0;top:.1em;width:30px;height:30px;border-radius:50%;background:var(--lagoon);color:var(--ink);font-weight:700;display:grid;place-items:center;font-size:16px}
 .guide a{color:var(--sand);text-underline-offset:3px}
@@ -240,7 +241,7 @@ footer .legal{grid-column:1/-1;border-top:1px solid var(--line);padding-top:24px
 .guide .btn-primary{color:var(--ink)}
 .guide em{color:var(--foam);font-style:italic}
 .guide kbd,.guide code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.88em;background:#ffffff14;border:1px solid #ffffff26;border-radius:6px;padding:1px 7px;color:var(--foam)}
-.guide .note{border-left:4px solid var(--lagoon);background:var(--panel);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--mist)}
+.guide .note{border:1px solid var(--lagoon);background:#55c2b41a;padding:14px 18px;border-radius:12px;color:var(--foam)}
 .guide table{width:100%;border-collapse:collapse;font-size:16.5px}
 .guide th,.guide td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 .guide th{color:var(--mist);font-weight:600;font-size:14.5px;letter-spacing:.02em;border-bottom:2px solid var(--line)}
